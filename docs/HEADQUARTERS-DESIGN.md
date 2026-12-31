@@ -74,7 +74,7 @@ The marketing artwork uses example records and spending values to demonstrate pr
 ## Production invariants
 
 - Keep GitHub Pages static export and the `officeandcloud.com` custom domain.
-- Keep `https://app.officeandcloud.com/?signin=1`, visible directly in the mobile header.
+- Keep `https://app.asauthorized.com/?signin=1`, visible directly in the mobile header.
 - Keep the existing POST endpoint `https://api.officeandcloud.com/applications` and payload `name`, `email`, `organization`, `website`, `startedAt`.
 - Preview success requires HTTP success and `accepted: true`. Confirmation acknowledges receipt only.
 - Keep `/privacy/` and `/terms/` and their legal content.

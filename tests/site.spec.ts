@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 
 const previewURL = "https://api.officeandcloud.com/applications";
-const signInURL = "https://app.officeandcloud.com/?signin=1";
+const signInURL = "https://app.asauthorized.com/?signin=1";
 const responseHeaders = {
   "access-control-allow-origin": "*",
   "content-type": "application/json",

@@ -85,7 +85,7 @@ export function Dashboard() {
         <div className="mx-auto hidden items-center gap-2 rounded-md border border-white/[0.06] bg-base/60 px-3 py-1 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-ok" />
           <span className="font-mono text-[11px] text-muted">
-            app.officeandcloud.com/workforce
+            app.asauthorized.com/workforce
           </span>
         </div>
         <div className="ml-auto flex items-center gap-2 sm:ml-0">

@@ -146,11 +146,11 @@ The homepage's pillar copy and illustrative evidence live in `HeadquartersExperi
 - **POST:** `https://api.officeandcloud.com/applications`
 - **Payload:** `name`, `email`, `organization`, `website`, `startedAt`
 - **Success condition:** a successful HTTP response with `accepted: true`
-- **Sign-in:** `https://app.officeandcloud.com/?signin=1`
+- **Sign-in:** `https://app.asauthorized.com/?signin=1`
 
 The form retains its required fields, native email validation, honeypot and mount timestamp. It prevents concurrent submissions, aborts its request on unmount and provides accessible success/error feedback. An accepted submission acknowledges receipt of the preview request; it does not grant access in the browser.
 
-The existing AWS service stores applications and handles acknowledgement and subsequent acceptance/account-setup emails. Account setup and sign-in remain in the AWS-hosted application at `https://app.officeandcloud.com/`. The static marketing site does not implement or change that workflow. Preserve `/privacy/`, `/terms/` and the endpoint definitions in `lib/config.ts`.
+The existing AWS service stores applications and handles acknowledgement and subsequent acceptance/account-setup emails. Account setup and sign-in remain in the AWS-hosted application at `https://app.asauthorized.com/`. The static marketing site does not implement or change that workflow. Preserve `/privacy/`, `/terms/` and the endpoint definitions in `lib/config.ts`.
 
 **Never test by submitting invented details to the real application endpoint.** Intercept requests in browser tests to verify the payload, duplicate-submission handling and success/failure states without creating applications or sending email.
 
