@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, LoaderCircle } from "lucide-react";
 import { APP_SIGN_IN_URL, PREVIEW_APPLICATION_URL } from "@/lib/config";
+import { usePreviewStart } from "@/lib/usePreviewStart";
 import styles from "./PreviewAccess.module.css";
 
 const fields = [
@@ -15,7 +16,7 @@ const fields = [
 const requestError = "Your request could not be submitted. Please try again.";
 
 export function PreviewAccess() {
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const { startedAt, formRef } = usePreviewStart();
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +27,6 @@ export function PreviewAccess() {
 
   useEffect(() => {
     mountedRef.current = true;
-    setStartedAt(Date.now());
     return () => {
       mountedRef.current = false;
       requestRef.current?.abort();
@@ -110,6 +110,7 @@ export function PreviewAccess() {
 
         <div className={styles.formSurface}>
           <form
+            ref={formRef}
             method="post"
             onSubmit={requestPreview}
             className={styles.form}

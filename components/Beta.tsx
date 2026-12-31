@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { usePreviewStart } from "@/lib/usePreviewStart";
 import Link from "next/link";
 import { Check, Sparkles } from "lucide-react";
 import { Reveal } from "./ui/Reveal";
@@ -18,13 +19,11 @@ const fields = [
 ] as const;
 
 export function Beta() {
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const { startedAt, formRef } = usePreviewStart();
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const formDisabled = startedAt === null || busy || submitted;
-
-  useEffect(() => setStartedAt(Date.now()), []);
 
   async function requestPreview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,7 +103,7 @@ export function Beta() {
               {/* top hairline accent */}
               <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/40 to-transparent" />
 
-              <form method="post" onSubmit={requestPreview} className="flex flex-col gap-5">
+              <form ref={formRef} method="post" onSubmit={requestPreview} className="flex flex-col gap-5">
                 {fields.map(([name, label, type, autoComplete, maxLength]) => (
                   <label key={name} className="text-sm text-muted">
                     {label}

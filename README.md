@@ -33,7 +33,7 @@ These constraints guide contributors and claim review; they are not copy to disp
 
 ## Stack and architecture
 
-- **Next.js 14**, App Router, **React 18** and **TypeScript**.
+- **Next.js 16**, App Router, **React 19** and **TypeScript**.
 - A **fully static export** for GitHub Pages, with no Next.js application server required in production.
 - **CSS Modules** for the headquarters experience and **Tailwind CSS** for shared and existing pages.
 - **Three.js** for one progressively loaded interactive architectural scene.
@@ -67,7 +67,7 @@ Selection normally preserves the current scroll position. Align the compact pane
 
 ## Local development
 
-Use **Node.js 20**, matching the deployment workflow.
+Use **Node.js 24**, matching the deployment workflow.
 
 ```bash
 npm ci
@@ -79,9 +79,10 @@ Open <http://localhost:3000>. The development wrapper in `scripts/dev.mjs` passe
 ### Build and checks
 
 ```bash
+npm audit
 npm run lint
-npx tsc --noEmit
 npm run build
+npx tsc --noEmit
 ```
 
 The build writes the complete static website to `out/`. To preview that exported artifact:
@@ -158,7 +159,7 @@ The existing AWS service stores applications and handles acknowledgement and sub
 
 `next.config.mjs` sets `output: "export"`, disables the server image optimizer and emits folder-style URLs with `trailingSlash: true`. The repository and custom domain are served from the root, so `repo` is deliberately empty and the production base path is empty.
 
-The existing `.github/workflows/deploy.yml` runs on pushes to `main` and supports manual `workflow_dispatch`. It installs dependencies with `npm ci` on Node.js 20, runs the production build, uploads `out/` and deploys it through GitHub Pages. Its Pages concurrency group avoids cancelling an in-progress deployment.
+The existing `.github/workflows/deploy.yml` runs on pushes to `main` and supports manual `workflow_dispatch`. It installs dependencies with `npm ci` on Node.js 24, runs the production build, uploads `out/` and deploys it through GitHub Pages. Its Pages concurrency group avoids cancelling an in-progress deployment.
 
 Repository Pages settings must use **GitHub Actions** as the build/deployment source. Keep `public/CNAME` set to `officeandcloud.com` and retain `public/.nojekyll`. The marketing redesign does not require changes to DNS, application infrastructure, permissions or email configuration. If the public hostname changes in the future, update the canonical URL, sitemap and robots metadata together.
 

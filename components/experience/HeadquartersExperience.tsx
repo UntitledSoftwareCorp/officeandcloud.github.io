@@ -640,6 +640,8 @@ export function HeadquartersExperience() {
                 pillars={pillars}
                 activeIndex={activePillar}
                 onSelect={selectPillar}
+                detailsOpen={detailsOpen}
+                onToggleDetails={() => setDetailsOpen((open) => !open)}
                 reducedMotion={reducedMotion || !motionEnabled}
               />
             </div>

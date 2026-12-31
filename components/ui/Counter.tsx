@@ -24,11 +24,7 @@ export function Counter({
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
-    if (!inView) return;
-    if (reduce) {
-      setDisplay(value);
-      return;
-    }
+    if (!inView || reduce) return;
     let raf = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -41,7 +37,7 @@ export function Counter({
     return () => cancelAnimationFrame(raf);
   }, [inView, value, duration, reduce]);
 
-  const formatted = display.toLocaleString("en-US", {
+  const formatted = (reduce && inView ? value : display).toLocaleString("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });

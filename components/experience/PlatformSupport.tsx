@@ -1,3 +1,4 @@
+import Image from "next/image";
 import styles from "./PlatformSupport.module.css";
 
 const operatingSystems = [
@@ -23,10 +24,10 @@ export function PlatformSupport({
       <ul className={styles.operatingSystems} aria-label="Supported operating systems">
         {operatingSystems.map(({ name, asset }) => (
           <li key={asset}>
-            <img
+            <Image
               src={`/brand/platforms/${asset}.svg`}
-              width="30"
-              height="30"
+              width={30}
+              height={30}
               alt=""
               aria-hidden="true"
             />
@@ -38,10 +39,10 @@ export function PlatformSupport({
         <ul className={styles.browsers} aria-label="Web app browsers">
           {browsers.map(({ name, asset }) => (
             <li key={asset}>
-              <img
+              <Image
                 src={`/brand/platforms/${asset}.svg`}
-                width="28"
-                height="28"
+                width={28}
+                height={28}
                 alt=""
                 aria-hidden="true"
               />

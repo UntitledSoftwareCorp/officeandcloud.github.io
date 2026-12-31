@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useRef, type TouchEvent } from "react";
 import { ArrowLeft, ArrowRight, Cpu, Minus, Plus, type LucideIcon } from "lucide-react";
 import styles from "./MobilePillarExplorer.module.css";
 
@@ -46,18 +46,21 @@ export function MobilePillarExplorer({
   pillars,
   activeIndex,
   onSelect,
+  detailsOpen,
+  onToggleDetails,
   reducedMotion,
 }: {
   pillars: ReadonlyArray<Pillar>;
   activeIndex: number;
   onSelect: (index: number) => void;
+  detailsOpen: boolean;
+  onToggleDetails: () => void;
   reducedMotion: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const gesture = useRef<{ x: number; y: number; time: number } | null>(null);
   const alignmentFrame = useRef<number | null>(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const pillar = pillars[activeIndex];
   const previous = (activeIndex + pillars.length - 1) % pillars.length;
   const next = (activeIndex + 1) % pillars.length;
@@ -69,7 +72,6 @@ export function MobilePillarExplorer({
         ]
       : pillar.fields;
 
-  useEffect(() => setDetailsOpen(false), [activeIndex]);
   useEffect(
     () => () => {
       if (alignmentFrame.current !== null) cancelAnimationFrame(alignmentFrame.current);
@@ -78,7 +80,6 @@ export function MobilePillarExplorer({
   );
 
   function choose(index: number) {
-    setDetailsOpen(false);
     onSelect(index);
     if (alignmentFrame.current !== null) cancelAnimationFrame(alignmentFrame.current);
     alignmentFrame.current = requestAnimationFrame(() => {
@@ -206,7 +207,7 @@ export function MobilePillarExplorer({
           className={styles.detailsButton}
           aria-expanded={detailsOpen}
           aria-controls="mobile-pillar-context"
-          onClick={() => setDetailsOpen((open) => !open)}
+          onClick={onToggleDetails}
         >
           <span>Why this matters</span>
           {detailsOpen ? <Minus size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
