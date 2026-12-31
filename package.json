@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "next build",
+    "postbuild": "node scripts/normalize-static-segments.mjs",
     "start": "next start",
     "lint": "eslint ."
   },

@@ -678,6 +678,34 @@ test("motion preferences preserve the appropriate desktop and mobile experience"
   ).toHaveText("Set the rules for AI use.");
 });
 
+test("footer links and preloaded legal pages work without HTTP errors", async ({
+  page,
+  baseURL,
+}) => {
+  const errors: string[] = [];
+  const origin = new URL(baseURL!).origin;
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.origin === origin && response.status() >= 400) {
+      errors.push(`${response.status()} ${url.pathname}`);
+    }
+  });
+  await page.goto("/");
+  const footer = page.getByRole("navigation", { name: "Footer navigation" });
+  for (const [label, path, title] of [
+    ["Privacy", "/privacy/", "Privacy Notice"],
+    ["Terms", "/terms/", "Preview Terms"],
+  ]) {
+    await footer.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await page.getByRole("link", { name: "As Authorized home", exact: true }).click();
+    await expect(page).toHaveURL("/");
+    await expect(footer).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("privacy and terms resolve as static routes with working skip targets", async ({
   page,
 }) => {
