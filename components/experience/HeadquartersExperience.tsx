@@ -134,7 +134,7 @@ function ScenePlaceholder() {
   );
 }
 
-export function HeadquartersExperience() {
+export function HeadquartersExperience({ copyrightYear }: { copyrightYear: number }) {
   const [activePillar, setActivePillar] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -669,7 +669,7 @@ export function HeadquartersExperience() {
           <Link href="/terms/">Terms</Link>
         </nav>
         <div className={styles.credits}>
-          <p>© {new Date().getFullYear()} As Authorized</p>
+          <p>© {copyrightYear} As Authorized</p>
           <a
             className={styles.untitled}
             href="https://untitledsoftware.com/"

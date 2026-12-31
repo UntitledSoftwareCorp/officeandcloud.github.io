@@ -678,6 +678,18 @@ test("motion preferences preserve the appropriate desktop and mobile experience"
   ).toHaveText("Set the rules for AI use.");
 });
 
+test("the exported homepage hydrates in a different calendar year", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const futureYear = new Date().getUTCFullYear() + 2;
+  await page.clock.setFixedTime(new Date(Date.UTC(futureYear, 0, 1, 12)));
+  await page.goto("/");
+  // The preview submit button becomes active only after hydration.
+  await expect(page.locator('form button[type="submit"]')).toBeEnabled();
+  await expect(page.locator("footer")).toContainText(/© \d{4} As Authorized/);
+  expect(errors).toEqual([]);
+});
+
 test("footer links and preloaded legal pages work without HTTP errors", async ({
   page,
   baseURL,
