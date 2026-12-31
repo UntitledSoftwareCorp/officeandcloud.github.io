@@ -1,14 +1,14 @@
-# Office & Cloud marketing site
+# As Authorized marketing site
 
-The public website for **Office & Cloud**, hosted at [officeandcloud.com](https://officeandcloud.com/).
+The public website for **As Authorized**, hosted at [officeandcloud.com](https://officeandcloud.com/).
 
 **Your AI workforce. Managed like contractors.**
 
-The hero eyebrow is **HR & payroll for AI agents.** Office & Cloud brings visibility, clear policy boundaries and human accountability to an organization's AI workforce, with risk and cost evidence in one place. The approved hero body is:
+The hero eyebrow is **HR & payroll for AI agents.** As Authorized brings visibility, clear policy boundaries and human accountability to an organization's AI workforce, with risk and cost evidence in one place. The approved hero body is:
 
 > Know which AI agents are in use, set clear policy boundaries and keep costs under control. Bring ownership, risk and spending together in one place.
 
-Public copy leads with what Office & Cloud does and the benefits it delivers: visibility, policy boundaries, accountability, risk oversight and cost control. The FAQ covers discovery, costs, governance, shareable evidence and getting started. Keep the language direct, useful and focused on the product's value.
+Public copy leads with what As Authorized does and the benefits it delivers: visibility, policy boundaries, accountability, risk oversight and cost control. The FAQ covers discovery, costs, governance, shareable evidence and getting started. Keep the language direct, useful and focused on the product's value.
 
 The platform section is headed **One AI workforce. Five layers of oversight.** Its interactive headquarters follows the same illustrative **AI agent record**, **Customer Success AI**, with **Customer Success lead** as the human owner, through five pillars:
 
@@ -141,7 +141,7 @@ The homepage's pillar copy and illustrative evidence live in `HeadquartersExperi
 
 ## Preview applications and sign-in
 
-`components/experience/PreviewAccess.tsx` sends preview requests to the existing Office & Cloud application API on AWS:
+`components/experience/PreviewAccess.tsx` sends preview requests to the existing As Authorized application API on AWS:
 
 - **POST:** `https://api.officeandcloud.com/applications`
 - **Payload:** `name`, `email`, `organization`, `website`, `startedAt`

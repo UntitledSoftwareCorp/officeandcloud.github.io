@@ -77,7 +77,7 @@ export function Beta() {
             </Reveal>
             <Reveal delay={0.1}>
               <p className="mt-5 max-w-md text-base leading-relaxed text-muted sm:text-lg">
-                Apply for early access to the Office &amp; Cloud AI Registry and
+                Apply for early access to the As Authorized AI Registry and
                 help shape how teams govern their AI workforce.
               </p>
             </Reveal>

@@ -39,7 +39,7 @@ export function Nav() {
         )}
       >
         <nav className="container-x flex h-16 items-center justify-between gap-2 lg:gap-0">
-          <Link href="#top" className="min-w-0" aria-label="OfficeAndCloud home">
+          <Link href="#top" className="min-w-0" aria-label="As Authorized home">
             <Logo />
           </Link>
 

@@ -21,7 +21,7 @@ export function Manifesto() {
         <Reveal delay={0.12}>
           <p className="mx-auto mt-8 max-w-2xl text-center text-lg leading-relaxed text-muted">
             Over the next decade, every business will have AI employees working
-            alongside human ones. OfficeAndCloud is the platform that governs,
+            alongside human ones. As Authorized is the platform that governs,
             secures and manages every AI worker — regardless of model,
             infrastructure or where it runs.
           </p>

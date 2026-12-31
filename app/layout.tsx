@@ -24,7 +24,7 @@ const mono = localFont({
 });
 
 const siteUrl = "https://officeandcloud.com";
-const title = "Office & Cloud | Take control of your AI workforce.";
+const title = "As Authorized | Take control of your AI workforce.";
 const description =
   "Discover the AI your teams use, establish clear ownership and policies, and keep spending under control.";
 
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
     default: title,
-    template: "%s | Office & Cloud",
+    template: "%s | As Authorized",
   },
   description,
   keywords: [
@@ -45,11 +45,11 @@ export const metadata: Metadata = {
     "AI guardrails",
     "AI audit logs",
   ],
-  authors: [{ name: "Office & Cloud" }],
+  authors: [{ name: "As Authorized" }],
   openGraph: {
     type: "website",
     url: siteUrl,
-    siteName: "Office & Cloud",
+    siteName: "As Authorized",
     title,
     description,
     images: [
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
         url: "/images/ai-headquarters.webp",
         width: 1536,
         height: 1024,
-        alt: "Office & Cloud AI headquarters",
+        alt: "As Authorized AI headquarters",
       },
     ],
   },
@@ -69,16 +69,16 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   icons: {
-    apple: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/apple-touch-icon.png?v=5-cloudcase`,
+    apple: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/apple-touch-icon.png?v=as-authorized`,
     icon: [
       {
-        url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/icon-light-64.png?v=5-cloudcase`,
+        url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/icon-light-64.png?v=as-authorized`,
         type: "image/png",
         sizes: "64x64",
         media: "(prefers-color-scheme: light)",
       },
       {
-        url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/icon-dark-64.png?v=5-cloudcase`,
+        url: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/icon-dark-64.png?v=as-authorized`,
         type: "image/png",
         sizes: "64x64",
         media: "(prefers-color-scheme: dark)",

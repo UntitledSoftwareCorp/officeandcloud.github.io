@@ -19,7 +19,7 @@ export function BlockedNotice({ kind }: { kind: keyof typeof notices }) {
   return (
     <main id="main-content" className="container-x grid min-h-screen max-w-[740px] content-center py-12">
       <section className="glass-strong rounded-3xl px-6 py-8 shadow-2xl sm:px-10 sm:py-12" aria-labelledby="blocked-title">
-        <Link href="/" className="inline-flex rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+        <Link href="/" aria-label="As Authorized home" className="inline-flex rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
           <Logo />
         </Link>
         <h1 id="blocked-title" className="mt-8 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">

@@ -2,7 +2,7 @@
   "name": "officeandcloud",
   "version": "0.1.0",
   "private": true,
-  "description": "Office & Cloud: your AI workforce, managed like contractors.",
+  "description": "As Authorized helps teams manage their AI workforce.",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "next build",

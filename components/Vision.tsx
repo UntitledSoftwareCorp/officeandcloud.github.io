@@ -21,7 +21,7 @@ export function Vision() {
             Companies already have HR systems for humans.
             <br className="hidden sm:block" />{" "}
             <span className="text-gradient">
-              OfficeAndCloud is the management platform for digital employees.
+              As Authorized is the management platform for digital employees.
             </span>
           </h2>
         </Reveal>

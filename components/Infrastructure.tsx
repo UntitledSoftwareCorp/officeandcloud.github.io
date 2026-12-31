@@ -18,7 +18,7 @@ export function Infrastructure() {
               Run AI wherever your business needs it.
               <br />
               <span className="text-gradient">
-                OfficeAndCloud manages it all.
+                As Authorized manages it all.
               </span>
             </>
           }

@@ -1,8 +1,8 @@
-# Office & Cloud: the interactive headquarters
+# As Authorized: the interactive headquarters
 
 ## Approved direction
 
-The public website positions Office & Cloud as **HR & payroll oversight for AI agents**, delivering visibility, clear policy boundaries, human accountability, risk oversight and cost control. The hero eyebrow is **HR & payroll for AI agents.** and the headline remains **Your AI workforce. Managed like contractors.**
+The public website positions As Authorized as **HR & payroll oversight for AI agents**, delivering visibility, clear policy boundaries, human accountability, risk oversight and cost control. The hero eyebrow is **HR & payroll for AI agents.** and the headline remains **Your AI workforce. Managed like contractors.**
 
 AI agents are software managed using a contractor oversight model, with people accountable for their use and expenditure. The approved visual identity remains the supplied purple briefcase and cyan cloud, midnight backgrounds, near-white typography, architectural glass and restrained electric light. Keep the imagery focused on AI software, meaningful evidence and the distinctive architectural concept.
 
@@ -10,7 +10,7 @@ The platform section is headed **One AI workforce. Five layers of oversight.** A
 
 ## Public copy
 
-Lead with what Office & Cloud does and why it matters. The approved hero body is:
+Lead with what As Authorized does and why it matters. The approved hero body is:
 
 > Know which AI agents are in use, set clear policy boundaries and keep costs under control. Bring ownership, risk and spending together in one place.
 
@@ -42,7 +42,7 @@ At viewport widths of **700px or less**, present a compact interactive example c
 
 ### Transparency report preview
 
-The Reports preview is a finished executive document: a crisp, near-white report face over a purple dossier and layered paper edges. Use the real Office & Cloud brand, a strong report title, an executive overview with the existing Medium risk tier and Complete assessment, the Customer Success lead owner, the 4 Dec review date, and a compact evidence index. Keep text readable on mobile and make the document feel ready to share. Preserve the positive marketing treatment; do not add invented scores, certification seals or approval claims.
+The Reports preview is a finished executive document: a crisp, near-white report face over a purple dossier and layered paper edges. Use the real As Authorized brand, a strong report title, an executive overview with the existing Medium risk tier and Complete assessment, the Customer Success lead owner, the 4 Dec review date, and a compact evidence index. Keep text readable on mobile and make the document feel ready to share. Preserve the positive marketing treatment; do not add invented scores, certification seals or approval claims.
 
 ## Internal authoring guardrails
 

@@ -30,13 +30,13 @@ function resolve(option: string, worker: string): Resolution {
       return {
         label: `Rule created · always allow`,
         tone: "rule",
-        note: "OfficeAndCloud will auto-approve matching actions and log each one.",
+        note: "As Authorized will auto-approve matching actions and log each one.",
       };
     default:
       return {
         label: `Rule created · always ask`,
         tone: "rule",
-        note: "OfficeAndCloud will route every matching action to a human first.",
+        note: "As Authorized will route every matching action to a human first.",
       };
   }
 }
@@ -170,7 +170,7 @@ export function Guardrails() {
               <span className="text-gradient-accent">actions that matter.</span>
             </>
           }
-          description="Set policies once, then approve, reject or automate. OfficeAndCloud learns where you say yes — so routine decisions get faster while the risky ones always reach a human."
+          description="Set policies once, then approve, reject or automate. As Authorized learns where you say yes — so routine decisions get faster while the risky ones always reach a human."
         />
 
         <div className="mt-12 grid gap-4 lg:grid-cols-2">
@@ -187,7 +187,7 @@ export function Guardrails() {
             <p className="text-sm text-muted">
               <span className="text-ink">Preferences, learned.</span> Every
               decision tunes your guardrails. Approve the same low-risk action
-              twice and OfficeAndCloud suggests a rule — you stay in control of
+              twice and As Authorized suggests a rule — you stay in control of
               what it automates.
             </p>
           </div>

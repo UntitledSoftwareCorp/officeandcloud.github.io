@@ -23,7 +23,7 @@ export function ReportPreview() {
             <path d="M-80 280 120 80 320 280M-80 240 120 40 320 240M-80 200 120 0 320 200M-80 160 120-40 320 160" />
             <path d="M-80 280 120 120 320 280M-80 320 120 160 320 320" />
           </svg>
-          <span className={styles.coverFooter}>OFFICE &amp; CLOUD</span>
+          <span className={styles.coverFooter}>As Authorized</span>
         </div>
         <div className={styles.sheetBack} aria-hidden="true" />
         <div className={styles.sheetMiddle} aria-hidden="true" />

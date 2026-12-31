@@ -284,6 +284,12 @@ test("renders the production page, preserves mobile sign-in, and captures the de
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Take control of your AI workforce.",
   );
+  await expect(page).toHaveTitle(/^As Authorized \| /);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
+    "content",
+    "As Authorized",
+  );
+  await expect(page.locator("footer")).toContainText("As Authorized");
   const heroImage = page.locator("#top picture img");
   await expect
     .poll(() =>
@@ -349,7 +355,7 @@ test("renders the production page, preserves mobile sign-in, and captures the de
   await signIn.click({ trial: true });
   await page
     .getByRole("navigation", { name: "Main navigation", exact: true })
-    .getByRole("link", { name: "Office & Cloud home", exact: true })
+    .getByRole("link", { name: "As Authorized home", exact: true })
     .click({ trial: true });
   await expectNoHorizontalOverflow(page);
   await screenshot(page, info, "hero");
@@ -688,7 +694,11 @@ test("privacy and terms resolve as static routes with working skip targets", asy
     await expect(
       page.getByRole("link", { name: "Skip to content", exact: true }),
     ).toHaveAttribute("href", "#main-content");
-    await expect(page.locator('a[href="/"]').first()).toBeVisible();
+    await expect(page).toHaveTitle(`${title} | As Authorized`);
+    await expect(page.locator("main")).toContainText("As Authorized");
+    const home = page.getByRole("link", { name: "As Authorized home", exact: true });
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/");
     await expectNoHorizontalOverflow(page);
   }
 });

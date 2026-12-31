@@ -269,7 +269,7 @@ export function HeadquartersExperience() {
           <Link
             href="/"
             className={styles.brand}
-            aria-label="Office & Cloud home"
+            aria-label="As Authorized home"
           >
             <Logo />
           </Link>
@@ -656,7 +656,7 @@ export function HeadquartersExperience() {
         <PreviewAccess />
       </main>
       <footer className={styles.footer}>
-        <Link href="/" aria-label="Office & Cloud home">
+        <Link href="/" aria-label="As Authorized home">
           <Logo />
         </Link>
         <nav aria-label="Footer navigation">
@@ -667,7 +667,7 @@ export function HeadquartersExperience() {
           <Link href="/terms/">Terms</Link>
         </nav>
         <div className={styles.credits}>
-          <p>© {new Date().getFullYear()} Office &amp; Cloud</p>
+          <p>© {new Date().getFullYear()} As Authorized</p>
           <a
             className={styles.untitled}
             href="https://untitledsoftware.com/"

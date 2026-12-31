@@ -312,7 +312,7 @@ export const securityPillars: SecurityPillar[] = [
   },
   {
     title: "Approvals",
-    copy: "Human-in-the-loop on the actions that matter. OfficeAndCloud learns where you say yes.",
+    copy: "Human-in-the-loop on the actions that matter. As Authorized learns where you say yes.",
     icon: CheckCheck,
   },
   {
@@ -375,12 +375,12 @@ export interface FaqItem {
 
 export const faqs: FaqItem[] = [
   {
-    q: "What is OfficeAndCloud?",
-    a: "OfficeAndCloud is the control plane for your digital workforce. It's a single platform to deploy, govern, monitor, secure and audit AI employees — wherever they run. Think of it as the management layer that sits above your models and infrastructure, the way an HR and IT system sits above your people and devices.",
+    q: "What is As Authorized?",
+    a: "As Authorized is the control plane for your digital workforce. It's a single platform to deploy, govern, monitor, secure and audit AI employees — wherever they run. Think of it as the management layer that sits above your models and infrastructure, the way an HR and IT system sits above your people and devices.",
   },
   {
     q: "Do I need OpenAI to use it?",
-    a: "No. OfficeAndCloud is model-agnostic by design. OpenAI works, but so does Anthropic, Google, Mistral, Llama, Qwen and any open model you self-host. You bring the models; we govern how they're used.",
+    a: "No. As Authorized is model-agnostic by design. OpenAI works, but so does Anthropic, Google, Mistral, Llama, Qwen and any open model you self-host. You bring the models; we govern how they're used.",
   },
   {
     q: "Can I use local models?",
@@ -388,7 +388,7 @@ export const faqs: FaqItem[] = [
   },
   {
     q: "Can I self-host the platform?",
-    a: "Yes. OfficeAndCloud offers managed cloud, single-tenant, and self-hosted deployments, including sovereign and air-gapped environments where your data never leaves your boundary.",
+    a: "Yes. As Authorized offers managed cloud, single-tenant, and self-hosted deployments, including sovereign and air-gapped environments where your data never leaves your boundary.",
   },
   {
     q: "Will you support OpenClaw?",

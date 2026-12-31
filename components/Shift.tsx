@@ -90,13 +90,13 @@ export function Shift() {
                 </div>
                 <LogoMark className="h-10 w-10" />
                 <h3 className="mt-4 font-display text-2xl font-semibold tracking-tight">
-                  OfficeAndCloud
+                  As Authorized
                 </h3>
                 <p className="mt-3 text-[15px] leading-relaxed text-muted">
                   One control plane that governs the entire digital workforce —
                   across every model, every runtime and every cloud. The AI
                   doesn&apos;t matter. The infrastructure doesn&apos;t matter.
-                  OfficeAndCloud sits on top.
+                  As Authorized sits on top.
                 </p>
                 <div className="mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.04] text-center">
                   {[

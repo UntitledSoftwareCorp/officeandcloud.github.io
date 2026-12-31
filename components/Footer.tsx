@@ -64,7 +64,7 @@ export function Footer() {
         {/* Bottom bar */}
         <div className="mt-14 flex flex-col gap-4 border-t border-white/[0.06] pt-7 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-faint">
-            © {new Date().getFullYear()} OfficeAndCloud. All rights reserved.
+            © {new Date().getFullYear()} As Authorized. All rights reserved.
           </p>
           <div className="flex items-center gap-2 font-mono text-[11px] text-faint">
             <span className="relative flex h-1.5 w-1.5">

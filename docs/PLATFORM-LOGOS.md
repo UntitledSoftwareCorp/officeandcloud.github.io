@@ -1,6 +1,6 @@
 # Platform logo assets
 
-These locally served vectors identify operating systems and browsers in the marketing page’s Supported strip. They are third-party brand marks, not Office & Cloud branding.
+These locally served vectors identify operating systems and browsers in the marketing page’s Supported strip. They are third-party brand marks, not As Authorized branding.
 
 ## Sources
 
