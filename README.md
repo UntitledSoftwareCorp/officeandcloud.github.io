@@ -1,11 +1,17 @@
-# Office & Cloud marketing website
+# Office & Cloud website and sign-in
 
 The custom domain is https://officeandcloud.com/. The GitHub Pages workflow publishes only public/ after validating the release assets. It runs on main pushes and can be dispatched manually on main.
 
-The monitoring dashboard is an interactive preview with fictional clients. At https://app.officeandcloud.com/ the same site opens the full-screen overview directly. Closing the demo returns to the marketing homepage. The app discards URL parameters and fragments on startup. Configure CloudFront to omit viewer cookies, credentials and query strings when fetching public files from the Pages origin.
+The marketing dashboard is an interactive preview with fictional clients. It stays on the marketing site. Log in opens https://app.officeandcloud.com/ and Create account uses the same address with #signup.
+
+CloudFront maps the app root and /index.html to /product.html. A direct visit to product.html on the marketing hostname goes to the app without forwarding parameters. The distribution only retrieves allowlisted assets and omits viewer cookies, credentials and query strings from origin requests. The app reads the OAuth callback from the browser address and immediately clears it.
+
+The app uses the OfficeAndCloud-Product stack in Canada Central. If its outputs change, update the public client ID, API URL and managed login URL in public/auth.js and the connection allowlist in public/product.html. No client secret is used. The browser uses authorization code with PKCE. Refresh and access tokens remain in memory. On reload the browser reauthorizes through the managed login session.
+
+The signed-in workspace loads private heartbeat monitors from the product API. It has no fallback to the sample fleet. Keep the CloudFront allowlist in the officeandcloud-app repository and the Pages workflow checks aligned when adding assets.
 
 The read-only AWS API at https://api.officeandcloud.com/v1/demo returns a sample fleet and grouped incidents. The request omits credentials and referrers. If the snapshot cannot be fetched or validated, the dashboard uses the same embedded sample. The report brand and alert acknowledgements stay in page memory.
 
-Open public/index.html for offline review. To check the live integration, inspect the dashboard's data-source attribute for "api" on the production domain. Do not enable sign-in until a separate Office & Cloud authentication backend is available.
+Open public/index.html for offline demo review. Check the live dashboard's data-source attribute for "api" on the marketing domain. Verify new account registration, login, monitor setup and logout on the app domain.
 
-For rollback to a previous published build, rerun its deployment after confirming its contents. The preceding empty main branch has no website. To withdraw the first release, unpublish Pages without changing domain ownership or DNS.
+For rollback, use a compatible Pages deployment containing the product assets. Avoid deploying an older demo-only build while CloudFront points at product.html.

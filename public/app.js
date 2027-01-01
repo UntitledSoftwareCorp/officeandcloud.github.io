@@ -1,7 +1,4 @@
 'use strict';
-const appView = location.origin === 'https://app.officeandcloud.com';
-// Start each visit at the public overview. Older bookmarks may contain sign-in data.
-if (appView) history.replaceState(null, '', '/');
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 function icon(name, size = 18) {
@@ -52,7 +49,6 @@ const options = index => clients.map((c,i) => `<option value="${i}" ${index===i?
 const chip = (value, tone='green') => `<span class="status ${tone}">${value}</span>`;
 const mark = a => `<span class="alert-mark ${a.color}">${icon(a.icon,16)}</span>`;
 function render(keepFocus=false) {
-  if (appView) document.title = views[current][0] + ' — Office & Cloud demo';
   const focus = keepFocus && document.activeElement;
   const activeCount = incidents().filter(a=>!seen.has(a.id)).length;
   dashboard.innerHTML = `
@@ -293,10 +289,6 @@ function openDemo(view) {
   demo.scrollTop=0;
 }
 demo.onclose=()=>{
-  if (appView) {
-    location.replace('https://officeandcloud.com/');
-    return;
-  }
   $('#preview').append(dashboard);
   $('#preview').style.minHeight='';
 };
@@ -370,14 +362,14 @@ dashboard.addEventListener('pointermove',e=>{
   marker.hidden=false;
 });
 dashboard.addEventListener('pointerleave',()=>{if($('.tracker'))$('.tracker').hidden=true;});
-solution('it');
-if (appView) {
-  demo.classList.add('app-view');
-  $('#demo-title').textContent = 'Office & Cloud demo';
-  $('#demo [data-close]').setAttribute('aria-label', 'Close demo and visit Office & Cloud');
-  openDemo('overview');
+// A cached marketing document on the app host must preserve the sign-in callback.
+if (location.origin === 'https://app.officeandcloud.com') {
+  document.body.hidden = true;
+  location.replace('/product.html' + location.search + location.hash);
 } else {
+  solution('it');
   render();
+  loadSnapshot();
 }
 
 // Start with the embedded sample to keep the dashboard usable offline. Only
@@ -421,4 +413,3 @@ async function loadSnapshot() {
     dashboard.dataset.source='embedded';
   }
 }
-loadSnapshot();

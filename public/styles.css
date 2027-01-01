@@ -34,10 +34,11 @@ button,a,summary{transition:background-color .18s,color .18s,box-shadow .18s,tra
 .icon-button:hover,.notify:hover{background:#edf0fb}
 .header{position:relative;z-index:4;background:#fff;border-bottom:1px solid #e6eaf4}
 .logo img{width:194px;height:auto}
+.nav-bar .logo{min-width:0}
 .nav-bar{height:81px;justify-content:space-between;gap:16px;font-size:15px;font-weight:530;letter-spacing:-.022em}
 #nav{gap:clamp(24px,2.7vw,43px);color:#30394f}
 #nav>a,#nav>button,.dropdown>button{min-height:42px;gap:5px}
-#nav>a:hover,#nav>button:hover,.dropdown>button:is(:hover,[aria-expanded=true]),.signin:hover{color:var(--accent)}
+#nav>a:hover,#nav>button:hover,.dropdown>button:is(:hover,[aria-expanded=true]){color:var(--accent)}
 .dropdown{position:relative}
 .dropdown>button svg{width:15px;stroke-width:2.2;transition:transform .2s}
 .dropdown>button[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -46,8 +47,8 @@ button,a,summary{transition:background-color .18s,color .18s,box-shadow .18s,tra
 .dropdown-menu>*:hover{background:#f4f2ff;color:var(--accent)}
 .dropdown-menu svg,.all-features{color:var(--accent)}
 .all-features{border-top:1px solid var(--line);border-radius:0;justify-content:space-between}
-.nav-actions{gap:26px}
-.mobile-menu,#nav .mobile-signin{display:none}
+.nav-actions{gap:12px;flex-shrink:0}
+.mobile-menu{display:none}
 
 /* Sky and product preview */
 .hero{isolation:isolate;position:relative;text-align:center}
@@ -215,8 +216,6 @@ dialog[open]{animation:appear .18s ease-out}
 #demo{width:1210px}
 #demo #dashboard{border-radius:0;min-height:525px;box-shadow:none}
 #demo .chart{height:143px}
-#demo.app-view[open]{width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;animation:none;display:grid;grid-template-rows:auto 1fr}
-#demo.app-view #dashboard{min-height:100%}
 .modal-head{justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:white;z-index:2}
 .modal-head strong{font-weight:630;font-size:16px;letter-spacing:-.02em}
 .modal-head span:not(.alert-mark){font-size:12px;color:#65728b}
@@ -259,7 +258,7 @@ h1 span{margin-left:.03em}
 }
 @media(max-width:1030px){
   .wrap{width:92%}
-  .nav-actions{gap:17px}
+  .nav-actions{gap:10px}
   .nav-bar{font-size:14px}
   .logo img{width:165px}
   #nav{gap:20px}
@@ -288,8 +287,6 @@ h1 span{margin-left:.03em}
 @media(max-width:880px){
   .nav-bar{height:69px}
   .mobile-menu{display:flex}
-  .signin{display:none}
-  #nav .mobile-signin{display:flex}
   .nav-actions{gap:11px}
   #nav{display:none;position:absolute;inset:100% 0 auto;box-shadow:0 25px 30px #1b206216;background:white;max-height:calc(100dvh - 72px);overflow:auto}
   #nav.shown{display:block;border-top:1px solid var(--line);padding:14px 5% 20px}
@@ -373,9 +370,9 @@ h1 span{margin-left:.03em}
 @media(max-width:550px){
   .nav-bar{gap:6px;width:92%;height:66px}
   .logo img{width:154px}
-  .nav-actions{gap:8px;flex-shrink:0}
-  .nav-actions .btn{font-size:12px;padding:0 12px;height:37px;gap:4px}
-  .nav-actions .btn svg{width:15px}
+  .nav-actions{gap:6px}
+  .nav-actions .btn{font-size:12px;padding:0 10px;height:38px}
+  .nav-actions .btn svg{display:none}
   .intro{padding-top:43px}
   .eyebrow{font-size:12px;padding:7px 12px}
   h1{font-size:12vw}
@@ -420,6 +417,7 @@ h1 span{margin-left:.03em}
   .bottom{gap:15px}
 }
 @media(max-width:410px){
+  .nav-actions .btn{padding:0 8px}
   .intro{width:94%}
   .intro p{font-size:15.5px;padding:0 6px}
   .actions .btn{padding:0 10px;gap:6px;font-size:12.5px}
@@ -438,11 +436,11 @@ h1 span{margin-left:.03em}
   .alert-row .a-title b{font-size:12px}
 }
 @media(max-width:360px){
-  .nav-actions .btn svg,.workspace-head .live,.db-nav button span,.actions .btn svg,.modal-head .btn svg{display:none}
+  .workspace-head .live,.db-nav button span,.actions .btn svg,.modal-head .btn svg{display:none}
   .db-nav button{height:36px}
   .actions .btn{font-size:12px}
-  .nav-actions .btn{padding:0 9px}
-  .nav-actions{gap:2px}
+  .nav-actions .btn{padding:0 6px}
+  .nav-actions{gap:4px}
   .actions{gap:6px}
   .metric-label{font-size:10px;gap:4px}
   .metric-value .graph{max-width:38%}
