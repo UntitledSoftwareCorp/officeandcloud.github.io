@@ -1,4 +1,7 @@
 'use strict';
+const appView = location.origin === 'https://app.officeandcloud.com';
+// Start each visit at the public overview. Older bookmarks may contain sign-in data.
+if (appView) history.replaceState(null, '', '/');
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 function icon(name, size = 18) {
@@ -49,6 +52,7 @@ const options = index => clients.map((c,i) => `<option value="${i}" ${index===i?
 const chip = (value, tone='green') => `<span class="status ${tone}">${value}</span>`;
 const mark = a => `<span class="alert-mark ${a.color}">${icon(a.icon,16)}</span>`;
 function render(keepFocus=false) {
+  if (appView) document.title = views[current][0] + ' — Office & Cloud demo';
   const focus = keepFocus && document.activeElement;
   const activeCount = incidents().filter(a=>!seen.has(a.id)).length;
   dashboard.innerHTML = `
@@ -289,6 +293,10 @@ function openDemo(view) {
   demo.scrollTop=0;
 }
 demo.onclose=()=>{
+  if (appView) {
+    location.replace('https://officeandcloud.com/');
+    return;
+  }
   $('#preview').append(dashboard);
   $('#preview').style.minHeight='';
 };
@@ -363,13 +371,20 @@ dashboard.addEventListener('pointermove',e=>{
 });
 dashboard.addEventListener('pointerleave',()=>{if($('.tracker'))$('.tracker').hidden=true;});
 solution('it');
-render();
+if (appView) {
+  demo.classList.add('app-view');
+  $('#demo-title').textContent = 'Office & Cloud demo';
+  $('#demo [data-close]').setAttribute('aria-label', 'Close demo and visit Office & Cloud');
+  openDemo('overview');
+} else {
+  render();
+}
 
 // Start with the embedded sample to keep the dashboard usable offline. Only
 // validated numbers from this public preview API may replace the initial data.
 async function loadSnapshot() {
   if (location.protocol !== 'https:') return;
-  const endpoint = 'https://2lsux83cyk.execute-api.ca-central-1.amazonaws.com/v1/demo';
+  const endpoint = 'https://api.officeandcloud.com/v1/demo';
   const number = x => Number.isSafeInteger(x) && x >= 0 && x <= 100000;
   const vector = (v,n) => Array.isArray(v) && v.length === n && v.every(number);
   try {
