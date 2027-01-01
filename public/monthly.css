@@ -1,0 +1,130 @@
+/* Private reports. Keep the public sample report styles independent. */
+#ws-reports {min-width:0}
+.month-tools {
+  display:grid;align-items:end;gap:14px;
+  grid-template-columns:minmax(164px,1fr) minmax(148px,1fr) minmax(166px,1.2fr) auto;
+  margin-bottom:22px;
+}
+.month-tools label {min-width:0;font-size:13px;font-weight:565;color:#404d68}
+.month-tools select,.month-tools input {
+  display:block;width:100%;height:42px;border-radius:10px;border:1px solid #d7dceb;
+  padding:0 12px;margin-top:6px;background:#fff;font-size:14px;font-weight:450;
+  color:var(--ink);box-shadow:0 1px 2px #1e244b06;text-overflow:ellipsis;
+}
+.month-message {color:var(--muted);margin:24px 0 6px}
+.month-message:empty {display:none}
+#monthly-paper {
+  background:#fff;max-width:940px;margin-inline:auto;border:1px solid #dfe2ed;border-top:4px solid var(--primary);
+  padding:clamp(20px,4%,42px);border-radius:14px;box-shadow:0 5px 22px #29306e08;
+  overflow-wrap:anywhere;color:var(--ink);font-size:14px;line-height:1.46;font-variant-numeric:tabular-nums;
+}
+.month-mast,.month-section,.month-key,.month-key span,.month-strip {display:flex;align-items:center}
+.month-mast,.month-section {justify-content:space-between;gap:12px;flex-wrap:wrap}
+.month-mast {padding-bottom:16px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:550}
+.month-brand {color:var(--accent);font-weight:715;font-size:20px;letter-spacing:-.035em}
+#workspace #monthly-paper h2 {font-size:clamp(24px,3.4vw,34px);letter-spacing:-.045em;line-height:1.15;margin:24px 0 6px}
+.month-for {font-size:16px;margin-bottom:3px}
+.month-sub,.month-foot {color:var(--muted);font-size:13px;font-weight:440;letter-spacing:-.006em}
+.month-stats {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-block:18px;
+  margin:24px 0 12px;border-radius:12px;background:#f5f4ff;border:1px solid #ece9fe;
+}
+.month-stats>div {padding:0 clamp(12px,2vw,24px)}
+.month-stats>div+div {border-left:1px solid #dedbf6}
+.month-stats dt {font-size:13px;font-weight:585;color:#404967}
+.month-stats dd:first-of-type {font-weight:690;font-size:clamp(24px,3.35vw,33px);line-height:1.23;letter-spacing:-.05em;margin:4px 0}
+.month-stats .month-sub {font-size:12px}
+.month-section {margin:30px 0 12px;break-after:avoid}
+#monthly-paper h3 {font-size:18px;line-height:1.3;letter-spacing:-.025em;font-weight:675}
+.month-history {break-inside:avoid}
+.month-key {gap:15px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.month-key span {gap:5px}
+.month-key i {width:10px;height:10px;border-radius:3px}
+.month-history-row {display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:9px;margin-bottom:7px;font-size:13px;font-weight:555}
+.month-strip {gap:clamp(2px,.3vw,5px)}
+.month-strip i,.month-strip span {flex:1 1 0%;min-width:0}
+.month-strip i {height:21px;border-radius:3px}
+.month-good {background:#0d957e}
+.month-issue {background:repeating-linear-gradient(135deg,#ec913b 0 4px,#cd681c 4px 6px)}
+.month-empty {background:#e2e5ef}
+.month-future {box-shadow:inset 0 0 0 1px #e7eaf4}
+.month-strip span,.month-history-row .month-sub {color:var(--muted);font-size:11px;text-align:center;font-weight:450}
+.month-history-row .month-sub {text-align:left}
+.month-summary,.month-closed {color:#06735f;font-weight:620}
+.month-open {color:#a14012}
+.month-log,.month-coverage {list-style:none}
+.month-log li,.month-coverage li,.month-snapshot {border-top:1px solid var(--line);padding:13px 0;break-inside:avoid}
+.month-log li,.month-coverage li {display:grid;align-items:start;gap:12px;grid-template-columns:116px minmax(0,1fr) 130px}
+.month-log time {color:#5b3ec4;font-weight:590;font-size:13px}
+.month-outcome,.month-coverage li>div:last-child {text-align:right}
+.month-coverage li {grid-template-columns:1fr 1fr}
+.month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:3px}
+.month-foot {border-top:1px solid var(--line);margin-top:15px;padding-top:14px;font-size:12px}
+.month-blank {margin-top:28px;padding:32px;background:#f7f8fd;text-align:center;border-radius:12px}
+.month-blank p {max-width:440px;margin:8px auto 0}
+
+@media screen and (max-width:870px) {
+  .month-tools {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .month-tools input,.month-tools select {font-size:16px}
+}
+@media screen and (max-width:690px) {
+  #monthly-paper {padding:18px;font-size:13px}
+  .month-mast {gap:4px}
+  .month-brand {font-size:18px}
+  .month-section {margin-top:22px;gap:6px}
+  .month-stats {display:block;margin:18px 0 10px;padding:0 14px}
+  .month-stats>div {padding:13px 0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 5px}
+  .month-stats>div+div {border:0;border-top:1px solid #dedbf6}
+  .month-stats dd:first-of-type {grid-area:1/2/3/3;font-size:22px;margin:0}
+  .month-history-row {display:block;margin-bottom:10px}
+  .month-strip {margin-top:3px;gap:2px}
+  .month-strip i {height:16px;border-radius:2px}
+  .month-strip span {font-size:10px}
+  .month-history-row .month-sub {display:none}
+  .month-log li {grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .month-log time {grid-area:1/1}
+  .month-log li>div:first-of-type {grid-area:2/1/3/-1}
+  .month-outcome {grid-area:1/2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .month-sub,.month-log time {font-size:12px}
+}
+@media screen and (max-width:490px) {
+  .month-tools {grid-template-columns:minmax(0,1fr);gap:10px}
+  .month-tools .btn {margin-top:4px}
+  .month-log li {display:block}
+  .month-outcome {justify-content:flex-start;text-align:left}
+  .month-log li>div {margin-top:4px}
+  .month-blank {padding:22px 12px}
+}
+
+@media print {
+  body:has(#ws-reports:not([hidden]) #monthly-paper:not([hidden])) {background:white}
+  #workspace:has(#ws-reports:not([hidden]) #monthly-paper:not([hidden])) {
+    min-height:0;background:white;padding:0;display:block;
+  }
+  #workspace:has(#ws-reports:not([hidden]) #monthly-paper:not([hidden])) :not(#monthly-paper,#monthly-paper *,:has(#monthly-paper)) {
+    display:none!important
+  }
+  #workspace :has(#ws-reports:not([hidden]) #monthly-paper:not([hidden])),#ws-reports:not([hidden]):has(#monthly-paper:not([hidden])) {
+    display:block;width:100%;max-width:none;min-height:0;margin:0;padding:0;overflow:visible;
+  }
+  #monthly-paper {
+    print-color-adjust:exact;-webkit-print-color-adjust:exact;
+    max-width:none;border:none;border-top:3px solid var(--primary);border-radius:0;box-shadow:none;
+    font-size:9.5pt;line-height:1.3;padding:2mm 2mm 0;
+  }
+  .month-mast {padding-bottom:8px}
+  #workspace #monthly-paper h2 {font-size:21pt;margin:14px 0 3px}
+  .month-for {font-size:11pt}
+  .month-section {margin:14px 0 6px}
+  #monthly-paper h3 {font-size:12pt}
+  .month-sub,.month-stats dt,.month-log time,.month-history-row,.month-foot,.month-stats .month-sub {font-size:9pt}
+  .month-stats {margin:14px 0 7px;padding-block:11px;break-inside:avoid}
+  .month-stats>div {padding:0 12px}
+  .month-stats dd:first-of-type {font-size:18pt}
+  .month-history-row {margin-bottom:4px;grid-template-columns:100px minmax(0,1fr)}
+  .month-strip i {height:14px}
+  .month-log li,.month-coverage li,.month-snapshot {padding:5px 0}
+  .month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:1px}
+  .month-foot {margin-top:10px;padding-top:8px}
+  .month-log li {grid-template-columns:96px minmax(0,1fr) 108px}
+}

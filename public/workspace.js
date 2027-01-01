@@ -10,7 +10,33 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     ['waiting', 'Waiting', 'Clock', 'blue'],
     ['alert', 'Alerts', 'Bell', 'red']
   ];
-  let monitors = [], selected = 'all', generation = 0, writing = false, stopped = false;
+  const views = {
+    overview: ['Overview', 'LayoutDashboard'],
+    monitors: ['Monitors', 'Activity'],
+    alerts: ['Alerts', 'Bell'],
+    backups: ['Backups', 'DatabaseBackup'],
+    cloud: ['Microsoft 365', 'Cloud'],
+    reports: ['Reports', 'FileText']
+  };
+  const kinds = {
+    job: 'Scheduled job', backup: 'Backup', server: 'Server', network: 'Network', website: 'Website', m365: 'Microsoft 365'
+  };
+  const guidance = {
+    job: 'Run the success command only after the job completes. Use the failure command if it exits with an error.',
+    backup: 'Add the success and failure commands to the matching completion hooks in your backup software. A missed run will become overdue.',
+    server: 'Schedule the success command on your server. If the server stops checking in, the monitor will become overdue.',
+    network: 'Run a scheduled connectivity check from the network you manage. Send success when the destination responds and failure when it does not.',
+    website: 'Run a scheduled request from your own system. Send success when the site returns the expected response and failure on a timeout or unexpected response.'
+  };
+  // Only trusted static markup is interpolated directly. Escape text from every API response.
+  const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  const time = value => value ? new Date(value).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'}) : 'No check-ins yet';
+  const percentage = value => Number.isFinite(value) ? value.toFixed(2).replace(/\.00$/, '') + '%' : '—';
+  const totals = (count, label) => `${count} ${label}${count === 1 ? '' : 's'}`;
+  const kindOptions = Object.entries(kinds).map(([key, label]) => `<option value="${key}">${label}</option>`);
+  let monitors = [], incidents = [], selected = 'all', view = 'overview', loaded = false;
+  let generation = 0, chartGeneration = 0, writing = false, stopped = false;
   root.innerHTML = `
     <header class="ws-top">
       <div class="ws-wrap">
@@ -19,58 +45,105 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         <button class="ws-link" id="ws-logout">Log out</button>
       </div>
     </header>
-    <div class="ws-wrap ws-content">
-      <div class="ws-heading">
-        <div>
-          <h1>Monitoring</h1>
-          <div class="ws-refresh"><span role="status" id="ws-time">Loading monitors…</span>
-            <button id="ws-refresh" class="ws-link">${icon('RefreshCw', 15)} Refresh</button>
+    <div class="ws-wrap ws-shell">
+      <nav id="ws-nav" aria-label="Dashboard sections">
+        ${Object.entries(views).map(([key,[label,symbol]]) => `<button data-view="${key}" aria-label="${label}">
+          ${icon(symbol,18)} ${label}${key === 'alerts' ? '<b id="ws-badge" hidden></b>' : ''}
+        </button>`).join('')}
+      </nav>
+      <div class="ws-content">
+        <div class="ws-heading">
+          <div>
+            <h1 tabindex="-1">Overview</h1>
+            <div class="ws-refresh"><span role="status" id="ws-time">Loading monitors…</span>
+              <button id="ws-refresh" class="ws-link">${icon('RefreshCw', 15)} Refresh</button>
+            </div>
           </div>
+          <label class="ws-client" hidden>${icon('Building2', 16)}
+            <select id="ws-client" aria-label="Filter by client"></select>${icon('ChevronDown', 15)}
+          </label>
+          <button class="btn purple small" id="ws-add" hidden>${icon('Plus')} Add monitor</button>
+          <button class="btn purple small" id="ws-connect" hidden>${icon('Plus')} Connect Microsoft 365</button>
         </div>
-        <button class="btn purple small" id="ws-add" hidden>${icon('Plus')} Add monitor</button>
-      </div>
-      <p role="alert" class="ws-error" id="ws-error"></p>
-      <section class="ws-welcome" aria-labelledby="ws-welcome-heading" hidden>
-        <div class="ws-intro">
-          <div class="ws-emblem">${icon('Activity', 28)}</div>
-          <h2 id="ws-welcome-heading">Add your first monitor</h2>
-          <p>Track a backup, scheduled job or server. Each check-in tells you when it last ran and whether it succeeded.</p>
-          <button class="btn purple small" id="ws-first">${icon('Plus')} Add monitor</button>
-        </div>
-        <ol>
-          <li>${icon('Timer', 22)}<div><strong>Choose a time limit</strong>Allow a little more time than the job usually needs between runs.</div></li>
-          <li>${icon('CloudUpload', 22)}<div><strong>Send a check-in</strong>Add the supplied command to your server or job script.</div></li>
-          <li>${icon('Bell', 22)}<div><strong>Review alerts here</strong>Failed or late check-ins appear in this dashboard until the next success.</div></li>
-        </ol>
-      </section>
-      <section aria-label="Monitor overview" id="ws-dashboard" hidden>
-        <div class="ws-filters" role="group" aria-label="Filter by status">
-          ${filters.map(([key, label, symbol, color]) => `<button class="${color}" data-filter="${key}">
-              <span>${icon(symbol, 19)} ${label}</span><strong></strong>
+        <p role="alert" class="ws-error" id="ws-error"></p>
+        <section class="ws-welcome" aria-labelledby="ws-welcome-heading" hidden>
+          <div class="ws-intro">
+            <div class="ws-emblem">${icon('Activity', 28)}</div>
+            <h2 id="ws-welcome-heading">Add your first monitor</h2>
+            <p>Track a backup, server, website or scheduled job. Each check-in tells you when it last ran and whether it succeeded.</p>
+            <button class="btn purple small" id="ws-first">${icon('Plus')} Add monitor</button>
+            <button id="ws-first-cloud" class="ws-link">Connect Microsoft 365 ${icon('ArrowRight', 16)}</button>
+          </div>
+          <ol>
+            <li>${icon('Timer', 22)}<div><strong>Choose a time limit</strong>Allow a little more time than the job usually needs between runs.</div></li>
+            <li>${icon('CloudUpload', 22)}<div><strong>Send a check-in</strong>Add the supplied command to your server or job script.</div></li>
+            <li>${icon('Bell', 22)}<div><strong>Review alerts here</strong>Failed or late check-ins appear in this dashboard until the next success.</div></li>
+          </ol>
+        </section>
+        <section id="ws-overview" hidden aria-label="Overview">
+          <div class="ws-filters">
+            ${[
+              ['monitors','Total monitors','MonitorCheck','violet'],
+              ['alerts','Open alerts','Bell','red'],
+              ['backups','Backup success','DatabaseBackup','green'],
+              ['cloud','Microsoft 365','Cloud','blue']
+            ].map(([key,label,symbol,tone]) => `<button class="${tone}" data-view="${key}">
+              <span>${icon(symbol,18)} ${label}</span><strong id="ws-count-${key}"></strong><small></small>
             </button>`).join('')}
-        </div>
-        <div class="ws-panel">
-          <div class="ws-tools">
-            <h2 id="ws-list-title">Monitors</h2>
-            <label class="ws-client">${icon('Building2', 16)}
-              <select id="ws-client" aria-label="Filter by client"></select>${icon('ChevronDown', 15)}
-            </label>
           </div>
-          <div class="ws-grid ws-column-head" aria-hidden="true">
-            <span>Monitor</span><span>Status</span><span>Last check-in</span><span>Time limit</span><span>Actions</span>
+          <div class="ws-overview-panels">
+            <section class="ws-panel">
+              <div class="ws-tools">
+                <h2>Uptime overview</h2>
+                <select id="ws-period" aria-label="Uptime period">
+                  <option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option>
+                </select>
+              </div>
+              <div id="ws-history"></div>
+            </section>
+            <section class="ws-panel">
+              <div class="ws-tools"><h2>Recent alerts</h2>
+                <button class="ws-link" data-view="alerts">View all ${icon('ArrowRight',15)}</button>
+              </div>
+              <div id="ws-recent"></div>
+            </section>
           </div>
-          <ul aria-labelledby="ws-list-title" id="ws-list"></ul>
-          <p id="ws-no-results" hidden></p>
-        </div>
-        <div class="ws-note">
-          <button class="ws-link" id="ws-commands">${icon('CircleHelp', 16)} Check-in commands</button>
-          <p>Alerts appear here for failed or late check-ins. This page refreshes every minute while open.</p>
-        </div>
-      </section>
+        </section>
+        <section id="ws-alerts" class="ws-panel" aria-label="Current incidents" hidden>
+          <div class="ws-tools"><h2>Current incidents</h2><span id="ws-alert-count"></span></div>
+          <div id="ws-incidents"></div>
+        </section>
+        <section id="ws-cloud" aria-label="Microsoft 365 tenants" hidden></section>
+        <section id="ws-reports" aria-label="Monthly reports" hidden></section>
+        <section aria-label="Monitor overview" id="ws-dashboard" hidden>
+          <div class="ws-filters" id="ws-statuses" role="group" aria-label="Filter by status">
+            ${filters.map(([key, label, symbol, color]) => `<button class="${color}" data-filter="${key}">
+                <span>${icon(symbol, 19)} ${label}</span><strong></strong>
+              </button>`).join('')}
+          </div>
+          <div class="ws-panel">
+            <div class="ws-tools">
+              <h2 id="ws-list-title">Monitors</h2>
+              <select id="ws-kind" aria-label="Filter by monitor type"><option value="">All types</option>${kindOptions.join('')}</select>
+            </div>
+            <div class="ws-grid ws-column-head" aria-hidden="true">
+              <span>Monitor</span><span>Status</span><span>Last check-in</span><span>Time limit</span><span>Actions</span>
+            </div>
+            <ul aria-labelledby="ws-list-title" id="ws-list"></ul>
+            <p id="ws-no-results" hidden></p>
+          </div>
+          <div class="ws-note">
+            <button class="ws-link" id="ws-commands">${icon('CircleHelp', 16)} Check-in commands</button>
+            <p>Alerts appear here for failed or late check-ins. This page refreshes every minute while open.</p>
+          </div>
+        </section>
+      </div>
     </div>
-    <dialog aria-labelledby="ws-dialog-title"></dialog>`;
+    <dialog id="ws-dialog" aria-labelledby="ws-dialog-title"></dialog>`;
 
-  const modal = $('dialog'), clients = $('#ws-client'), refresh = $('#ws-refresh');
+  const modal = $('#ws-dialog'), clients = $('#ws-client'), refresh = $('#ws-refresh');
+  const selectedClient = () => clients.value ? clients.value.slice(1) : null;
+  const inScope = item => !clients.value || selectedClient() === item.client;
   const error = $('#ws-error');
   $('.ws-account span').textContent = email;
   $('.ws-account span').title = email;
@@ -98,12 +171,12 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
       <div class="ws-last"><span>Last check-in</span><time></time></div>
       <div class="ws-limit"><span>Time limit</span>${duration(m.intervalMinutes)}</div>
       <div class="ws-controls">
-        ${key === 'alert' && !m.acknowledgedAt ? '<button data-action="ack" class="ws-link">Acknowledge</button>' : ''}
+        ${key === 'alert' ? (m.acknowledgedAt ? '<button data-action="reopen" class="ws-link">Reopen</button>' : '<button data-action="ack" class="ws-link">Acknowledge</button>') : ''}
         <button data-action="remove" class="ws-link ws-remove">Remove</button>
       </div>`;
     row.dataset.id = m.id;
     row.querySelector('.ws-name strong').textContent = m.name;
-    row.querySelector('.ws-name span').textContent = m.client;
+    row.querySelector('.ws-name span').textContent = [m.client, kinds[m.kind] || kinds.job, m.group].filter(Boolean).join(' · ');
     const last = row.querySelector('time');
     if (m.lastSeen) {
       last.dateTime = m.lastSeen;
@@ -122,40 +195,271 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     return row;
   }
 
-  function render() {
-    const empty = monitors.length === 0;
-    $('.ws-welcome').hidden = !empty;
-    $('#ws-dashboard').hidden = empty;
-    $('#ws-add').hidden = empty;
-    $('#ws-add').disabled = monitors.length >= 50;
-    $('#ws-add').innerHTML = monitors.length >= 50 ? '50 monitor limit' : icon('Plus') + ' Add monitor';
-    if (empty) {
-      selected = 'all';
-      $('#ws-list').replaceChildren();
-      clients.replaceChildren();
+
+  function metric(key, value, detail) {
+    const count = $('#ws-count-' + key);
+    count.textContent = value;
+    count.nextElementSibling.textContent = detail;
+  }
+
+  function plot(report) {
+    const hourly = !!report.hours?.length;
+    const points = hourly ? report.hours : report.days;
+    const labels = points.map(d => {
+      const date = new Date(hourly ? d.hour : d.date);
+      return hourly ? date.toISOString().slice(11,16) : date.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
+    });
+    const summary = i => `${labels[i]} UTC · ${Number.isFinite(points[i].availability) ? percentage(points[i].availability) + ' uptime' : 'No observations'}`;
+    const latest = points.findLastIndex(p => Number.isFinite(p.availability));
+    const host = $('#ws-history');
+    if (latest === -1) {
+      host.innerHTML = `<div class="ws-blank">${icon('ChartColumn',30)}<strong>No uptime data for this period</strong>
+        <p>Uptime starts with the first recorded check-in. Unobserved time is excluded.</p></div>`;
       return;
     }
+    // Each UTC bucket is independently measured. Leave gaps where there are no observations.
+    host.innerHTML = `
+      <div class="ws-average"><strong>${percentage(report.availability)}</strong> Average uptime</div>
+      <div class="ws-chart" role="group" aria-label="${hourly ? 'Hourly' : 'Daily'} uptime">
+        ${points.map((p,i) => {
+          const known = Number.isFinite(p.availability);
+          const h = known ? Math.min(100,Math.max(0,p.availability)) : 0;
+          return `<button aria-label="${escape(summary(i))}" data-point="${i}">
+            <svg viewBox="0 0 16 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect width="16" height="100" fill="${known ? '#ffe1e6' : '#eef0f7'}" />
+              <rect width="16" y="${100-h}" height="${h}" fill="currentColor" />
+            </svg>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="ws-axis"><span>${escape(labels[0])}</span><span>${escape(labels.at(-1))}</span></div>
+      <p id="ws-bucket"></p>
+      <div class="ws-legend">${['Uptime','Downtime','No data'].map(t=>`<span>${t}</span>`).join('')}</div>`;
+    const show = i => { $('#ws-bucket').textContent = summary(i); };
+    for (const button of host.querySelectorAll('[data-point]')) {
+      button.onfocus = button.onpointerenter = button.onclick = () => show(+button.dataset.point);
+    }
+    show(latest);
+  }
+
+  async function historyForClient() {
+    const ticket = ++chartGeneration;
+    const period = Number($('#ws-period').value);
+    const client = selectedClient();
+    const label = period === 1 ? 'Today' : `Last ${period} days`;
+    metric('backups','—',label);
+    const host = $('#ws-history');
+    host.innerHTML = '<p class="ws-blank">Loading uptime…</p>';
+    try {
+      const report = await api('/v1/report', {period, ...(client === null ? {} : {client})});
+      if (ticket !== chartGeneration || stopped) return;
+      const completed = report.backups.successes, total = completed + report.backups.failures;
+      metric('backups',total ? percentage(completed / total * 100) : '—', total ? `${completed} of ${total} runs · ${label}` : `No runs · ${label}`);
+      plot(report);
+    } catch {
+      if (ticket === chartGeneration && !stopped) host.innerHTML = '<p class="ws-blank">Couldn’t load history. Select Refresh to try again.</p>';
+    }
+  }
+
+  function incidentList(host, items) {
+    host.replaceChildren();
+    if (!items.length) {
+      host.innerHTML = `<div class="ws-blank">${icon('CircleCheck',28)}<strong>No current alerts</strong>
+        <span>Failed and overdue checks appear here.</span></div>`;
+    }
+    items.forEach(item => {
+      const button = document.createElement('button');
+      const title = item.group || item.names[0];
+      const ack = !!item.acknowledgedAt;
+      button.className = 'ws-incident';
+      button.innerHTML = `
+        <span class="alert-mark ${ack ? 'slate' : 'red'}">${icon(ack ? 'CheckCheck' : 'CircleAlert')}</span>
+        <span><strong>${escape(title)}</strong>
+          <small>${escape(item.client || 'No client')} · ${totals(item.ids.length,'check')}</small>
+          <small>${escape(time(item.startedAt))}${ack ? ' · Acknowledged' : ''}</small>
+        </span>${icon('ChevronRight',16)}`;
+      button.onclick = () => incidentDetails(item);
+      host.append(button);
+    });
+  }
+
+  function incidentDetails(item) {
+    const members = monitors.filter(m => item.ids.includes(m.id));
+    const reopen = !!item.acknowledgedAt;
+    openDialog('Alert details', `
+      <p><strong>${escape(item.client || 'No client')}${item.group ? ' · ' + escape(item.group) : ''}</strong></p>
+      <p>Started ${escape(time(item.startedAt))}${reopen ? ' · Acknowledged ' + escape(time(item.acknowledgedAt)) : ''}</p>
+      <ul class="ws-members">${members.map(m => {
+        const [,label,tone] = statusOf(m,Date.now());
+        return `<li><div><strong>${escape(m.name)}</strong><small>${escape(kinds[m.kind] || kinds.job)} · ${escape(time(m.lastSeen))}</small></div>
+          <span class="status ${tone}">${label}</span></li>`;
+      }).join('')}</ul>
+      <p>${members.length > 1 ? 'Check the shared connection or service first. ' : ''}Review the last check-in and the job logs. A successful check-in clears the affected monitor.</p>
+      <div class="ws-buttons">
+        <button class="btn light small" data-close>Close</button>
+        <button class="btn purple small" id="ws-ack-group">${reopen ? 'Reopen alert' : 'Acknowledge alert'}</button>
+      </div>`);
+    $('#ws-ack-group').onclick = event => acknowledge({ids:item.ids, ...(reopen ? {reopen:true} : {})}, event.currentTarget);
+  }
+
+  // Keep open incidents consistent while the authoritative workspace refresh is in flight.
+  function reconcileIncidents() {
+    const lookup = new Map(monitors.map(m => [m.id, m]));
+    incidents = incidents.map(item => {
+      const members = item.ids.map(id => lookup.get(id)).filter(Boolean);
+      const acknowledged = members.map(m => m.acknowledgedAt);
+      return {
+        ...item, ids:members.map(m => m.id), names:members.map(m => m.name),
+        acknowledgedAt:acknowledged.every(Boolean) ? acknowledged.sort().at(-1) : null
+      };
+    }).filter(item => item.ids.length);
+  }
+
+  function acknowledge(body, button) {
+    write('/v1/acknowledge', body, button, result => {
+      const changed = result.monitors || [result.monitor];
+      monitors = monitors.map(m => changed.find(c => c.id === m.id) || m);
+      reconcileIncidents();
+      if (modal.open) modal.close();
+      render();
+      refresh.focus({preventScroll:true});
+    });
+  }
+
+  const serviceStates = {
+    healthy: ['Healthy','green'], degraded: ['Degraded','orange'], warning: ['Warning','orange'],
+    outage: ['Outage','red'], unknown: ['Unknown','slate']
+  };
+  const services = ['Exchange','Teams','SharePoint','OneDrive'];
+
+  function microsoft(data) {
+    const host = $('#ws-cloud');
+    const tenants = data.map(d => d.monitor);
+    const licensed = tenants.filter(m => Number.isFinite(m.cloud?.licensesTotal) && Number.isFinite(m.cloud?.licensesUsed));
+    const count = field => licensed.reduce((sum,m) => sum + m.cloud[field], 0);
+    const warnings = tenants.filter(m => m.cloud?.maxMailboxPercent >= 90).length;
+    host.innerHTML = tenants.length ? `<div class="ws-cloud-summary">
+      <strong>${totals(tenants.length,'tenant')}</strong>
+      <span>${licensed.length ? `${count('licensesUsed')} / ${count('licensesTotal')} licences in use` : 'No licence data'}</span>
+      <span>${totals(warnings,'tenant')} with mailbox usage at or above 90%</span>
+    </div>` : `<div class="ws-panel ws-blank">${icon('Cloud',30)}<strong>Connect a Microsoft 365 tenant</strong>
+      <span>See service health, licence usage and mailbox capacity here.</span></div>`;
+    data.forEach(({monitor:m,status:[,label,tone]}) => {
+      const cloud = m.cloud || {};
+      const card = document.createElement('article');
+      card.className = 'ws-panel ws-tenant';
+      const max = cloud.maxMailboxPercent;
+      const messages = {
+        configuration:'Check the collector configuration.',
+        authorization:'Check the collector permissions.',
+        collection:'Check the collector logs.'
+      };
+      card.innerHTML = `
+        <div class="ws-tools"><div><h2>${escape(m.name)}</h2><p>${escape(m.client || 'No client')}</p></div>
+          <span class="status ${tone}">${label}</span></div>
+        ${cloud.error ? `<p class="ws-error">Collection failed. ${escape(messages[cloud.error])} Previous readings may be stale.</p>` : ''}
+        <div class="ws-services">${services.map(name => {
+          const [state,c] = serviceStates[cloud.services?.[name]] || serviceStates.unknown;
+          return `<div>${name}<span class="status ${c}">${state}</span></div>`;
+        }).join('')}</div>
+        <div class="ws-cloud-summary">
+          <span>Licences used <strong>${licensed.includes(m) ? `${Number(cloud.licensesUsed)} / ${Number(cloud.licensesTotal)}` : '—'}</strong></span>
+          <span>Highest mailbox usage <strong class="${max >= 90 ? 'ws-high' : ''}">${Number.isFinite(max) ? max + '%' : '—'}</strong></span>
+        </div>
+        <div class="ws-tools"><span>${cloud.observedAt ? 'Last reading ' + escape(time(cloud.observedAt)) : 'Waiting for a reading'}</span>
+          <button class="ws-link ws-manage">Manage connection</button>
+          <button class="ws-link ws-remove">Remove</button></div>`;
+      card.querySelector('.ws-manage').onclick = () => connectMicrosoft(m);
+      card.querySelector('.ws-remove').onclick = () => confirmRemoval(m);
+      host.append(card);
+    });
+  }
+
+  function renderOverview(data, alerts) {
+    const healthy = data.filter(d => d.status[0] === 'healthy').length;
+    const open = alerts.filter(a => !a.acknowledgedAt).length;
+    const cloud = data.filter(d => d.monitor.kind === 'm365');
+    const readings = cloud.flatMap(({monitor:m}) => Object.values(m.cloud?.services || {}));
+    metric('monitors',data.length, `${healthy} healthy`);
+    metric('alerts',open, `${alerts.length - open} acknowledged`);
+    metric('cloud',readings.length ? `${readings.filter(s => s === 'healthy').length} / ${readings.length}` : '—',
+      readings.length ? 'Healthy at last reading' : totals(cloud.length,'tenant'));
+    incidentList($('#ws-recent'), alerts.slice(0,3));
+    historyForClient();
+  }
+
+  function updateClients() {
     const previous = clients.value;
     const names = [...new Set(monitors.map(m => m.client))].sort((a, b) => a.localeCompare(b));
     clients.replaceChildren(new Option('All clients',''), ...names.map(name => new Option(name || 'No client', ':' + name)));
     if (names.some(name => ':' + name === previous)) clients.value = previous;
+  }
+
+  function render({openReports = false} = {}) {
+    ++chartGeneration;
+    for (const button of root.querySelectorAll('#ws-nav button')) {
+      if (button.dataset.view === view) button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+    $('h1').textContent = views[view][0];
+    document.title = views[view][0] + ' — Office & Cloud';
+    if (!loaded) return;
+    const welcome = !monitors.length && view === 'overview';
+    const list = view === 'monitors' || view === 'backups';
+    $('.ws-welcome').hidden = !welcome;
+    $('#ws-overview').hidden = view !== 'overview' || welcome;
+    $('#ws-dashboard').hidden = !list;
+    $('#ws-alerts').hidden = view !== 'alerts';
+    $('#ws-cloud').hidden = view !== 'cloud';
+    $('#ws-reports').hidden = view !== 'reports';
+    $('.ws-client').hidden = !monitors.length || view === 'reports';
+    $('.ws-refresh').hidden = view === 'reports';
+    $('#ws-add').hidden = welcome || view === 'reports' || view === 'cloud';
+    $('#ws-connect').hidden = view !== 'cloud';
+    $('#ws-add').disabled = $('#ws-connect').disabled = monitors.length >= 50;
+    $('#ws-add').innerHTML = monitors.length >= 50 ? '50 monitor limit' : icon('Plus') + (view === 'backups' ? ' Add backup' : ' Add monitor');
     const now = Date.now();
-    const data = monitors
-      .filter(m => !clients.value || clients.value === ':' + m.client)
-      .map(m => ({monitor:m, status:statusOf(m, now)}));
+    const data = monitors.filter(inScope).map(m => ({monitor:m,status:statusOf(m, now)}));
+    const alerts = incidents.filter(inScope);
+    const open = alerts.filter(a => !a.acknowledgedAt).length;
+    $('#ws-badge').textContent = open;
+    $('#ws-badge').hidden = !open;
+    if (view === 'overview' && !welcome) renderOverview(data, alerts);
+    if (view === 'alerts') {
+      $('#ws-alert-count').textContent = totals(alerts.length,'incident') + ' · ' + totals(alerts.reduce((n,i) => n + i.ids.length,0),'check');
+      incidentList($('#ws-incidents'), alerts);
+    }
+    if (view === 'cloud') microsoft(data.filter(d => d.monitor.kind === 'm365'));
+    if (view === 'reports' && (openReports || !$('#ws-reports').childElementCount)) {
+      window.openMonthlyReport({
+        root:$('#ws-reports'), api, email, client:selectedClient(),
+        clients:Array.from(clients.options).slice(1).map(o => o.value.slice(1)),
+        onClientChange(value) {
+          clients.value = value === null ? '' : ':' + value;
+          if (clients.selectedIndex < 0) clients.value = '';
+        }
+      });
+    }
+    if (!list) return;
+    const backups = view === 'backups';
+    $('#ws-kind').hidden = backups;
+    $('#ws-list-title').textContent = backups ? 'Backup jobs' : 'Monitors';
+    const kind = backups ? 'backup' : $('#ws-kind').value;
+    const matches = data.filter(({monitor:m}) => !kind || (m.kind || 'job') === kind);
     const inFilter = key => item => key === 'all' || item.status[0] === key;
     for (const button of root.querySelectorAll('[data-filter]')) {
       const key = button.dataset.filter;
       button.setAttribute('aria-pressed', key === selected);
-      button.querySelector('strong').textContent = data.filter(inFilter(key)).length;
+      button.querySelector('strong').textContent = matches.filter(inFilter(key)).length;
     }
-    const rows = data.filter(inFilter(selected)).map(rowFor);
+    const rows = matches.filter(inFilter(selected)).map(rowFor);
     const focused = document.activeElement;
     const focusedId = focused?.closest('.ws-row')?.dataset.id;
     $('#ws-list').replaceChildren(...rows);
     $('#ws-no-results').hidden = !!rows.length;
     $('.ws-column-head').hidden = !rows.length;
-    $('#ws-no-results').textContent = selected === 'alert' ? 'No alerts for this selection.' : 'No monitors match this filter.';
+    $('#ws-no-results').textContent = backups && !matches.length ? 'Add a backup job to track successful runs, failures and missed schedules.'
+      : selected === 'alert' ? 'No alerts for this selection.' : 'No monitors match this filter.';
     if (focusedId) {
       const row = rows.find(r => r.dataset.id === focusedId);
       const button = row?.querySelector(`[data-action="${focused.dataset.action}"]`);
@@ -163,6 +467,13 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     }
   }
 
+  function navigate(next) {
+    view = next;
+    selected = 'all';
+    $('#ws-kind').value = '';
+    render({openReports:true});
+    $('h1').focus({preventScroll:true});
+  }
   async function reload() {
     if (stopped || writing || refresh.disabled || modal.open) return;
     const current = ++generation;
@@ -171,6 +482,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
       const data = await api('/v1/workspace');
       if (current !== generation) return;
       monitors = data.monitors;
+      incidents = data.incidents || [];
+      loaded = true;
+      updateClients();
       render();
       $('#ws-time').textContent = 'Updated ' + new Date().toLocaleTimeString();
       error.textContent = '';
@@ -182,7 +496,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   }
 
   function openDialog(title, content) {
-    modal.innerHTML = `<h2 id="ws-dialog-title" tabindex="-1">${title}</h2>${content}<p class="ws-error" role="alert"></p>`;
+    modal.innerHTML = `<h2 id="ws-dialog-title" tabindex="-1">${escape(title)}</h2>${content}<p class="ws-error" role="alert"></p>`;
     if (!modal.open) modal.showModal();
     modal.scrollTop = 0;
     $('#ws-dialog-title').focus();
@@ -198,7 +512,10 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     warning.textContent = '';
     try {
       const response = await api(path, body);
-      if (!stopped) done(response);
+      if (!stopped) {
+        done(response);
+        if (path !== '/v1/monitors') queueMicrotask(reload);
+      }
     } catch (err) {
       warning.textContent = err.message || 'Couldn’t save your changes. Refresh and try again.';
     } finally {
@@ -212,6 +529,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     openDialog('Add monitor', `
       <p>Set the longest time you expect between check-ins, including a little extra time for delays.</p>
       <form>
+        <label>Monitor type
+          <select name="kind">${kindOptions.slice(0,-1).join('')}</select>
+        </label>
         <label>Monitor name
           <input name="monitorName" maxlength="80" required placeholder="Nightly backup" autocomplete="off">
         </label>
@@ -219,6 +539,11 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
           <input name="client" maxlength="80" autocomplete="off" list="ws-names">
           <datalist id="ws-names"></datalist>
         </label>
+        <label>Site or shared dependency <span>(optional)</span>
+          <input name="group" maxlength="80" autocomplete="off" list="ws-groups" placeholder="Branch gateway">
+          <datalist id="ws-groups"></datalist>
+        </label>
+        <small>Use the same name to group related alerts for a client.</small>
         <label for="ws-interval">Time limit</label>
         <div class="ws-pair">
           <input id="ws-interval" name="period" type="number" inputmode="numeric" value="10" min="1" max="43200" required>
@@ -228,7 +553,12 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
           <button type="submit" class="btn purple small">Create monitor</button></div>
       </form>`);
     const form = modal.querySelector('form');
-    const {monitorName, client, period, unit} = form.elements;
+    const {monitorName, client, period, unit, kind, group} = form.elements;
+    if (view === 'backups') kind.value = 'backup';
+    else if ($('#ws-kind').value && $('#ws-kind').value !== 'm365') kind.value = $('#ws-kind').value;
+    for (const name of new Set(monitors.map(m => m.group).filter(Boolean))) {
+      $('#ws-groups').append(new Option(name, name));
+    }
     client.value = clients.value.slice(1);
     for (const name of new Set(monitors.map(m => m.client).filter(Boolean))) {
       $('#ws-names').append(new Option(name, name));
@@ -245,11 +575,12 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         return;
       }
       const intervalMinutes = Number(period.value) * Number(unit.value);
-      write('/v1/monitors', {name, client:client.value.trim(), intervalMinutes}, form.querySelector('[type=submit]'), ({monitor, token}) => {
+      write('/v1/monitors', {name, client:client.value.trim(), intervalMinutes, kind:kind.value, group:group.value.trim()}, form.querySelector('[type=submit]'), ({monitor, token}) => {
         selected = 'all';
-        clients.value = '';
         monitors.unshift(monitor);
-        render();
+        updateClients();
+        if (clients.value) clients.value = ':' + monitor.client;
+        navigate(view === 'backups' && monitor.kind === 'backup' ? 'backups' : 'monitors');
         showSetup(monitor, token);
       });
     };
@@ -272,7 +603,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
       </div>
       <textarea id="ws-script" readonly aria-label="Check-in command" spellcheck="false" rows="5"></textarea>
       <div class="ws-copy"><button class="ws-link" data-copy="ws-script">Copy command</button><span role="status"></span></div>
-      <p>Run the matching command when your job succeeds or fails. The dashboard will flag late or failed check-ins.</p>
+      <p>${guidance[monitor?.kind] || guidance.job}</p>
       ${monitor ? '<label class="ws-saved"><input type="checkbox" id="ws-saved"> I’ve saved the token</label>' : ''}
       <div class="ws-buttons"><button class="btn purple small" data-close>Done</button></div>`);
     if (monitor) {
@@ -312,15 +643,17 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
 
   function confirmRemoval(monitor) {
     openDialog('Remove monitor?', `
-      <p>Removing <strong dir="auto"></strong> permanently deletes this monitor and disables its check-in token.</p>
+      <p>Removing <strong dir="auto"></strong> ${monitor.kind === 'm365' ? 'disconnects this tenant and deletes the saved credentials.' : 'disables its check-in token.'} Past reports may still include its recorded checks.</p>
       <div class="ws-buttons"><button class="btn light small" data-close>Cancel</button>
         <button class="btn small ws-danger" id="ws-confirm">Remove monitor</button></div>`);
     modal.querySelector('strong').textContent = monitor.name;
     $('#ws-confirm').onclick = event => write('/v1/remove', {id:monitor.id}, event.currentTarget, () => {
       monitors = monitors.filter(m => m.id !== monitor.id);
+      reconcileIncidents();
+      updateClients();
       modal.close();
       render();
-      (monitors.length ? $('#ws-add') : $('#ws-first')).focus({preventScroll:true});
+      refresh.focus({preventScroll:true});
     });
   }
 
@@ -340,28 +673,40 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
       reload();
     }
   };
+
+  function connectMicrosoft(monitor) {
+    if (writing) return;
+    window.setupMicrosoft({root,api,refresh:reload,client:monitor?.client || selectedClient() || '',heartbeatUrl,monitor});
+  }
+  $('#ws-connect').onclick = $('#ws-first-cloud').onclick = () => connectMicrosoft();
   $('#ws-commands').onclick = () => showSetup();
   $('#ws-add').onclick = $('#ws-first').onclick = addMonitor;
   $('#ws-list').onclick = event => {
     const action = event.target.closest('[data-action]');
     if (!action || writing) return;
-    const monitor = monitors.find(m => m.id === action.closest('.ws-row').dataset.id);
+    const monitor = monitors.find(m => String(m.id) === action.closest('.ws-row').dataset.id);
+    if (!monitor) return;
     if (action.dataset.action === 'remove') return confirmRemoval(monitor);
-    write('/v1/acknowledge', {id:monitor.id}, action, result => {
-      monitors = monitors.map(m => m.id === monitor.id ? result.monitor : m);
-      render();
-    });
+    if (action.dataset.action === 'reopen') return acknowledge({ids:[monitor.id],reopen:true}, action);
+    acknowledge({id:monitor.id}, action);
   };
-  $('.ws-filters').onclick = event => {
+  $('#ws-statuses').onclick = event => {
     const button = event.target.closest('[data-filter]');
     if (button) {
       selected = button.dataset.filter;
       render();
     }
   };
-  clients.onchange = render;
+  for (const button of root.querySelectorAll('[data-view]')) button.onclick = () => navigate(button.dataset.view);
+  $('#ws-period').onchange = historyForClient;
+  $('#ws-kind').onchange = clients.onchange = () => {
+    selected = 'all';
+    render();
+  };
   refresh.onclick = reload;
-  const whenVisible = () => { if (!document.hidden) reload(); };
+  const whenVisible = () => {
+    if (!document.hidden && view !== 'reports' && !root.querySelector('dialog[open]')) reload();
+  };
   const timer = setInterval(whenVisible, 60000);
   document.addEventListener('visibilitychange', whenVisible);
   function cleanup() {
@@ -375,6 +720,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     cleanup();
     signOut();
   };
+  render();
   reload();
   return cleanup;
 };

@@ -8,7 +8,7 @@ CloudFront maps the app root and /index.html to /product.html. A direct visit to
 
 The app uses the OfficeAndCloud-Product stack in Canada Central. If its outputs change, update the public client ID, API URL and managed login URL in public/auth.js and the connection allowlist in public/product.html. No client secret is used. The browser uses authorization code with PKCE. Refresh and access tokens remain in memory. On reload the browser reauthorizes through the managed login session.
 
-The signed-in workspace loads private heartbeat monitors from the product API. It has no fallback to the sample fleet. Keep the CloudFront allowlist in the officeandcloud-app repository and the Pages workflow checks aligned when adding assets.
+The signed-in workspace loads private monitors, grouped incidents and UTC reports from the product API. Microsoft connection management uses the OfficeAndCloud-Microsoft Endpoint output, pinned in auth.js and the product.html connection policy. The backend checks registered tenants every 15 minutes. No client secrets belong in the Pages bundle. The signed-in app has no fallback to the sample fleet. Keep the CloudFront allowlist in the officeandcloud-app repository and the Pages workflow checks aligned when adding assets.
 
 The read-only AWS API at https://api.officeandcloud.com/v1/demo returns a sample fleet and grouped incidents. The request omits credentials and referrers. If the snapshot cannot be fetched or validated, the dashboard uses the same embedded sample. The report brand and alert acknowledgements stay in page memory.
 

@@ -1,0 +1,20 @@
+#ms-dialog{width:min(570px,96vw);padding:28px;color:var(--ink);font-size:14px;line-height:1.5;letter-spacing:-.012em;overscroll-behavior:contain}
+#ms-dialog h2{font-size:23px;margin:0;text-align:left;letter-spacing:-.04em}
+#ms-dialog p{font-size:14px;line-height:1.5;color:var(--muted);margin:8px 0 14px}
+#ms-dialog label{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-top:13px}
+#ms-dialog input:not([type=checkbox]){display:block;width:100%;font:inherit;font-weight:450;background:#fff;margin-top:5px;padding:10px 12px;border-radius:9px;border:1px solid #d4d9e5;color:var(--ink);min-width:0}
+#ms-dialog input[readonly]{background:#f4f6fb}
+#ms-dialog input[type=checkbox]{accent-color:var(--primary);vertical-align:middle;margin:0 5px 1px 0}
+#ms-dialog details{border:1px solid #e1def5;background:#f8f7ff;border-radius:10px;padding:13px 14px}
+#ms-dialog summary{display:list-item;font-size:14px;font-weight:630;color:#5931cb;padding:0}
+#ms-dialog ol{padding-left:20px;color:#3b465f}
+#ms-dialog li{margin-top:9px;overflow-wrap:anywhere}
+#ms-dialog a{font-weight:600;text-decoration:underline;color:#5931cb}
+#ms-dialog .ms-note{font-size:12px;margin:10px 0 4px}
+#ms-dialog .ms-line{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ms-dialog .ms-buttons{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+#ms-dialog .btn.small{padding:0 15px}
+#ms-dialog button:disabled{opacity:.6;cursor:wait}
+#ms-dialog [role=status]:not(:empty){margin:14px 0 0;color:#4c3bb0}
+#ms-dialog [role=status].ms-error{color:#a02332}
+@media(max-width:550px){#ms-dialog{padding:20px}#ms-dialog .ms-line{grid-template-columns:1fr;gap:0}#ms-dialog .btn.small{flex:1}#ms-dialog input:not([type=checkbox]){font-size:16px}}
