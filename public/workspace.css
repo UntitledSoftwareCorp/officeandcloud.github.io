@@ -1,0 +1,144 @@
+/* Signed-in workspace. Shared typography, buttons and palette come from styles.css. */
+#workspace {
+  min-height:100vh;
+  background:linear-gradient(161deg,#eeeafa 0,transparent 430px),#f7f8fc;
+  color:var(--ink);
+  font-size:14px;
+  line-height:1.5;
+  letter-spacing:-.015em;
+}
+.ws-wrap {width:min(1120px,92%);margin:auto}
+.ws-top {background:#fff;border-bottom:1px solid var(--line)}
+.ws-top .ws-wrap,.ws-account,.ws-heading,.ws-refresh,.ws-link,.ws-tools,.ws-client,.ws-controls,.ws-buttons,.ws-copy,.ws-pair {
+  display:flex;align-items:center;gap:14px;
+}
+.ws-top .ws-wrap {min-height:76px}
+.ws-top img {width:183px;height:auto}
+.ws-account {margin-left:auto;gap:8px;color:var(--muted);min-width:0}
+.ws-account span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-link {gap:6px;color:var(--accent);font-size:13px;font-weight:590;white-space:nowrap;min-height:36px}
+.ws-link:hover {text-decoration:underline;text-underline-offset:3px}
+#workspace button:disabled {opacity:.55;cursor:default;transform:none;text-decoration:none}
+#ws-logout {padding-left:16px;border-left:1px solid var(--line)}
+.ws-content {padding-block:44px 64px}
+.ws-heading,.ws-tools {justify-content:space-between}
+.ws-heading {margin-bottom:23px}
+#workspace h1 {font-size:clamp(29px,4vw,36px);letter-spacing:-.045em;margin:0;line-height:1.2}
+#workspace h2 {font-size:21px;letter-spacing:-.035em;line-height:1.25}
+.ws-refresh {font-size:13px;color:var(--muted);margin-top:4px}
+.ws-error:empty {display:none}
+#workspace .ws-error {border-radius:9px;padding:12px 14px;background:#fff0f2;color:#a21834;font-size:14px;margin:12px 0;overflow-wrap:anywhere}
+.ws-welcome,.ws-panel,.ws-filters button {border:1px solid #dfe2ed;border-radius:16px;background:white;box-shadow:0 3px 8px #35306b06}
+.ws-welcome {display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:6%;padding:clamp(28px,5vw,70px)}
+.ws-emblem {width:54px;height:54px;display:grid;place-items:center;color:#fff;border-radius:16px;background:linear-gradient(145deg,#9964fd,#6238dc);box-shadow:0 6px 14px #6f41ed30}
+#workspace .ws-intro h2 {font-size:clamp(25px,3vw,31px);letter-spacing:-.045em;margin:23px 0 12px}
+.ws-intro p {max-width:40ch;color:var(--muted);font-size:16px;line-height:1.62;margin-bottom:24px}
+.ws-welcome ol {list-style:none;padding:4px 0 4px 12%;border-left:1px solid var(--line);display:grid;gap:26px}
+.ws-welcome li,.ws-note {display:flex;gap:14px;color:var(--muted);line-height:1.55}
+.ws-welcome li svg,.ws-note svg {color:var(--accent);margin-top:2px}
+.ws-welcome li strong {display:block;color:var(--ink);font-weight:620;font-size:16px;margin-bottom:3px}
+.ws-filters {display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:26px}
+.ws-filters button {padding:19px 22px;display:flex;flex-direction:column;gap:10px}
+.ws-filters button:is(:hover,[aria-pressed=true]) {border-color:var(--tone)}
+.ws-filters button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--tone),var(--shadow)}
+.ws-filters span {display:flex;align-items:center;gap:9px;font-weight:550;color:#414c66}
+.ws-filters svg {color:var(--stamp)}
+.ws-filters strong {font-size:32px;letter-spacing:-.04em;line-height:1.2;font-weight:650}
+.ws-tools {padding:20px 24px}
+.ws-client {position:relative;min-width:0;max-width:42%}
+.ws-client svg {position:absolute;left:12px;pointer-events:none}
+.ws-client svg:last-child {left:auto;right:12px}
+.ws-client select,#workspace dialog :is(select,input:not([type=checkbox]),textarea) {
+  appearance:none;color:var(--ink);font:inherit;min-width:0;border:1px solid #d9dcea;
+  border-radius:9px;background:#fff;padding:10px 12px;box-shadow:0 1px 3px #22365706;
+}
+.ws-client select {padding:9px 36px;min-width:min(165px,100%);max-width:100%;text-overflow:ellipsis;font-size:13px;font-weight:530}
+.ws-grid {display:grid;grid-template-columns:minmax(140px,1.5fr) 120px minmax(100px,1fr) 94px 166px;align-items:center;gap:12px;padding:18px 24px;border-top:1px solid var(--line)}
+.ws-column-head {font-size:12px;font-weight:580;color:var(--muted);background:#f8f9fd;padding-block:10px}
+.ws-column-head span:last-child {text-align:right}
+#ws-list {list-style:none}
+.ws-row {font-size:13px;color:#34415d;overflow-wrap:anywhere}
+.ws-name strong {display:block;color:var(--ink);font-weight:620;font-size:15px}
+.ws-name span,.ws-state small {color:var(--muted);font-size:12px}
+.ws-state small {display:block;margin-top:3px}
+#workspace .status {font-size:12px;padding:6px 10px}
+.ws-last span,.ws-limit span {display:none}
+.ws-controls {justify-content:flex-end}
+.ws-remove {color:#b3233a}
+#ws-no-results {padding:40px 16px;text-align:center;color:var(--muted);border-top:1px solid var(--line)}
+.ws-note {font-size:13px;margin-top:12px;align-items:center;gap:18px}
+
+/* Monitor creation, one-time connection details and removal confirmation */
+#workspace dialog {padding:28px;width:500px;max-width:94vw;overflow-wrap:anywhere}
+#workspace dialog p {margin-top:10px;color:var(--muted);line-height:1.55}
+#workspace dialog label {display:block;font-size:14px;font-weight:590;margin:18px 0 6px}
+#workspace dialog label span {color:var(--muted);font-weight:440}
+#workspace dialog input:not([type=checkbox]),#workspace dialog textarea {width:100%;display:block}
+#workspace dialog :is(input,select):not([type=checkbox]) {font-size:16px;font-weight:430}
+#workspace dialog label input {margin-top:6px}
+#workspace dialog select {appearance:auto}
+.ws-pair {gap:10px}
+.ws-pair select {flex:1}
+.ws-pair input[type=number] {flex:1.35}
+.ws-buttons {justify-content:flex-end;gap:10px;margin-top:24px}
+.ws-danger {background:#c32e44;color:#fff}
+.ws-danger:hover {background:#a92338}
+#workspace dialog code {font-size:13px;font-weight:600;color:var(--ink)}
+#workspace dialog p+.ws-pair {margin-top:22px}
+#workspace dialog textarea {
+  background:#f7f8fc;color:#303959;font:13px/1.55 ui-monospace,Consolas,monospace;
+  margin-top:10px;resize:vertical;overflow-wrap:anywhere;
+}
+.ws-copy {color:#14704c;font-size:13px;flex-wrap:wrap;gap:4px 12px}
+#workspace dialog .ws-saved {display:flex;gap:9px;align-items:center;cursor:pointer}
+#workspace .ws-saved input {width:18px;height:18px;accent-color:var(--primary);margin:0}
+
+@media (max-width:900px) {
+  .ws-filters {gap:10px}
+  .ws-filters button {padding:16px}
+  .ws-grid {grid-template-columns:minmax(0,1fr) 140px minmax(120px,1fr) 95px;padding:16px 20px;gap:8px 12px}
+  .ws-column-head span:last-child {display:none}
+  .ws-controls {grid-column:1/-1;gap:22px}
+  .ws-row {padding-bottom:8px}
+}
+@media (max-width:680px) {
+  .ws-top .ws-wrap {flex-wrap:wrap;gap:4px 12px;padding-block:12px}
+  .ws-top img {width:158px}
+  #ws-logout {margin-left:auto;border:none;padding:0}
+  .ws-account {order:1;flex-basis:100%;margin:0;font-size:12px;gap:6px}
+  .ws-account svg {width:14px}
+  .ws-content {padding-block:26px}
+  .ws-heading {margin-bottom:18px;align-items:flex-start;flex-wrap:wrap;gap:4px 12px}
+  .ws-refresh {font-size:12px;gap:8px}
+  #workspace #ws-add {padding-inline:12px}
+  .ws-welcome {grid-template-columns:1fr;gap:28px;padding:24px}
+  .ws-welcome ol {border-left:none;border-top:1px solid var(--line);padding:22px 0 0;gap:20px}
+  .ws-intro p {font-size:15px}
+  .ws-filters {grid-template-columns:1fr 1fr;margin-bottom:18px}
+  .ws-filters button {gap:5px;padding:13px 15px;border-radius:13px}
+  .ws-filters span {font-size:13px;gap:6px}
+  .ws-filters strong {font-size:26px}
+  .ws-tools {padding:16px;gap:10px;flex-wrap:wrap}
+  .ws-client {max-width:56%}
+  .ws-client select {min-width:0;width:100%;font-size:14px;padding:10px 26px 10px 12px}
+  .ws-client svg:first-child {display:none}
+  .ws-grid {grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px 6px;padding:19px 16px 8px}
+  .ws-column-head {display:none}
+  .ws-state,.ws-limit {text-align:right}
+  .ws-last span,.ws-limit span {display:block;color:var(--muted);font-size:12px;margin-bottom:2px}
+  .ws-controls {gap:26px}
+  .ws-link {min-height:42px}
+  .ws-note {display:block;margin-top:6px}
+  #workspace dialog {padding:21px}
+}
+@media (max-width:430px) {
+  .ws-heading {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px}
+  .ws-heading>div {display:contents}
+  .ws-heading h1 {grid-column:1}
+  #workspace h1 {font-size:clamp(23px,6.8vw,29px)}
+  #workspace #ws-add {grid-column:2;grid-row:1;font-size:13px;padding:0 10px}
+  .ws-refresh {grid-column:1/-1;grid-row:2}
+  .ws-pair {gap:7px}
+  #workspace dialog .ws-pair select {padding:10px 5px;font-size:14px}
+  #workspace dialog .btn {padding:0 12px}
+}
