@@ -1,3 +1,12 @@
+# Legacy website redirects
+
+The active site and its [Next.js source](https://github.com/UntitledSoftwareCorp/asauthorized.github.io/tree/source) have moved to [asauthorized.com](https://asauthorized.com/). This repository keeps existing bookmarks, public assets and agent block-notice links working. Its Pages deployment runs `node scripts/build-redirects.mjs` and publishes `out/`. Keep the existing Pages custom domain in place.
+
+The browser redirects to a fixed HTTPS origin and retains the path, query string and fragment. Visitors without JavaScript get a direct link and automatic refresh for each known page. GitHub Pages serves a custom 404 for other paths. The historical source below remains available for reference.
+
+<details>
+<summary>Original website documentation</summary>
+
 # As Authorized marketing site
 
 The public website for **As Authorized**, hosted at [officeandcloud.com](https://officeandcloud.com/).
@@ -176,3 +185,5 @@ Repository Pages settings must use **GitHub Actions** as the build/deployment so
 - [ ] Verify preview validation, exact payload and success/failure with **intercepted requests only**; make **no real test form submission**.
 - [ ] Confirm the custom domain, sign-in, privacy and terms links; no new environment variables are required.
 - [ ] Confirm that the successful Pages deployment contains the intended commit and that `https://officeandcloud.com/` serves that release.
+
+</details>
