@@ -15,13 +15,14 @@ const views = {
   backups: ['Backups', 'DatabaseBackup', 'Backup monitoring', 'Catch failed and overdue jobs across providers. Check when each system last backed up successfully.'],
   cloud: ['Microsoft 365', 'Microsoft', 'Microsoft 365', 'Check Exchange, Teams and SharePoint alongside licence usage and mailbox capacity for each tenant.'],
   google: ['Google Workspace', 'Cloud', 'Google Workspace', 'Follow service updates for Gmail, Drive, Calendar, Meet and Docs. Connect usage reports to review users and storage.'],
+  infra: ['Cloud accounts', 'Server', 'Cloud accounts', 'Track virtual machines in AWS, Azure and Google Cloud. See unhealthy machines and choose whether stopped machines trigger alerts.'],
   reports: ['Reports', 'FileText', 'Monthly reports', 'Turn uptime, backup results and incident history into a branded report for your clients or leadership team.']
 };
 const list = Object.entries(views);
 $('#platform-menu').innerHTML = list.map(([id, v]) =>
   `<button data-open="${id}">${icon(v[1], 17)} ${v[2]}</button>`).join('') +
   '<a class="all-features" href="#platform">See all features '+icon('ArrowRight',16)+'</a>';
-$('#feature-list').innerHTML = list.filter(([id]) => id !== 'overview').map(([id, v]) =>
+$('#feature-list').innerHTML = list.map(([id, v]) =>
   `<button data-open="${id}" class="feature"><span class="feature-icon">${icon(v[1],23)}</span><span class="feature-name">${v[2]} ${icon('ArrowUpRight',18)}</span><span>${v[3]}</span></button>`).join('');
 
 const clients = ['All clients', 'Northstar Health', 'Summit Legal', 'Harbour Studio'];
@@ -37,6 +38,16 @@ const googleUsage = {
   3: {users:85, active:76, suspended:1, used:870, limit:1500}
 };
 const googleServices = ['Gmail','Drive','Calendar','Meet','Docs'];
+const machineSamples = {
+  1: {kind:'aws',provider:'AWS',service:'Amazon EC2',scope:'Sydney region',running:12,stopped:0,alertOnStopped:true},
+  2: {kind:'azure',provider:'Azure',service:'Azure Virtual Machines',scope:'Business subscription',running:8,stopped:2,alertOnStopped:false},
+  3: {kind:'gcp',provider:'Google Cloud',service:'Compute Engine',scope:'Studio project',running:4,stopped:1,alertOnStopped:false}
+};
+const navLabels = {
+  google:'Google<span class="extended"> Workspace</span>',
+  cloud:'<span class="extended">Microsoft </span>365',
+  infra:'Cloud<span class="extended"> accounts</span>'
+};
 const alerts = [
   { id: 1, title: 'Gateway offline', level: 'Critical', time: '2m ago', icon: 'WifiOff', color: 'red', view: 'monitors',
     source: 'Brisbane office · Gateway 01', count: 6, description: 'The primary internet link stopped responding. Five checks behind the gateway also failed. These checks share one incident.',
@@ -64,7 +75,7 @@ function render(keepFocus=false) {
       <img class="db-logo" src="assets/cloudcase-logo-for-light.svg" alt="Office &amp; Cloud" width="1371" height="264">
       <nav class="db-nav" aria-label="Dashboard sections">${list.map(([id, v]) =>
         `<button data-view="${id}" aria-label="${v[0]}" title="${v[0]}" ${id===current?'aria-current="page"':''}>
-         ${icon(v[1],17)}<span>${id==='google'?'Google<span class="extended"> Workspace</span>':id==='cloud'?'<span class="extended">Microsoft </span>365':v[0]}</span>${id==='alerts'&&activeCount?'<b>'+activeCount+'</b>':''}</button>`).join('')}</nav>
+         ${icon(v[1],17)}<span>${navLabels[id] || v[0]}</span>${id==='alerts'&&activeCount?'<b>'+activeCount+'</b>':''}</button>`).join('')}</nav>
       <div class="sample-note">${icon('Layers3',15)} Sample data</div>
     </aside>
     <div class="workspace">
@@ -90,7 +101,8 @@ const lines = [
   [10,12,11,18,13,14,12,13,25,17,15,16,13,21,24,19,18,23,20,26],
   [9,11,16,12,14,20,18,19,17,23,24,21,25,23,22,26,31,29,32,31],
   [10,11,16,15,14,18,15,19,18,24,21,20,22,25,24,27,31,27,28,31],
-  [24,25,26,22,24,28,25,26,27,29,27,28,27,28,31,29,31,30,31,31,29,31,31,31]
+  [24,25,26,22,24,28,25,26,27,29,27,28,27,28,31,29,31,30,31,31,29,31,31,31],
+  [21,21,21,25,25,25,24,24,22,22,20,20,23,23,27,27,25,25,28,28,28,28,28,28]
 ];
 function pathFor(values,w,h,low,high) {
   const pts = values.map((n,i) => [w*i/(values.length-1),h-(n-low)*h/(high-low)]);
@@ -116,12 +128,16 @@ function summary() {
   const missed = !selected||selected===2 ? 1 : 0;
   const jobs = scoped().length*20;
   const services = scoped().length*4;
+  const machines = scoped().map(c => machineSamples[c.id]);
+  const running = machines.reduce((sum,m) => sum + m.running,0);
+  const total = running + machines.reduce((sum,m) => sum + m.stopped,0);
   const metrics = [
     ['monitors','Total monitors','MonitorCheck', count,'green'],
     ['alerts','Open alerts','Bell',active.length,'red'],
     ['backups','Backup success','DatabaseBackup', missed ? ((jobs-missed)*100/jobs).toFixed(1)+'%' : '100%', 'violet'],
     ['cloud','Microsoft 365','Microsoft',services+'<small> / '+services+'</small>', 'blue'],
-    ['google','Google<span class="extended"> Workspace</span>','Cloud',googleServices.length+'<small> / '+googleServices.length+'</small>', 'teal']
+    ['google',navLabels.google,'Cloud',googleServices.length+'<small> / '+googleServices.length+'</small>', 'teal'],
+    ['infra','VMs running','Server',running+'<small> / '+total+'</small>', 'orange']
   ];
   return `<div class="metrics">${metrics.map(([id,label,symbol,value,tone],i)=>
     `<button class="metric ${tone}" data-view="${id}"><span class="metric-label">${icon(symbol,17)} ${label}</span>
@@ -196,9 +212,25 @@ function googlePreview(group) {
       <p class="extra">Sign-ins cover the past 30 days. ${example ? example.used.toLocaleString('en-GB')+' GB used against a configured limit of '+example.limit.toLocaleString('en-GB')+' GB.' : 'Storage shows the share of each configured limit in use.'}</p>
     </section>`;
 }
+function machinePreview(group) {
+  const cards = group.map(({id}) => {
+    const m = machineSamples[id];
+    const client = selected ? clients[id] : `<button class="client-link" data-client="${id}">${clients[id]}${icon('ChevronRight',14)}</button>`;
+    return `<section class="panel vm-card" data-provider="${m.kind}">
+      <div class="vm-header"><div><h4>${m.provider}</h4><p>${m.service} · ${m.scope}</p></div>${client}</div>
+      <dl>${[['Total',m.running+m.stopped],['Running',m.running],['Stopped',m.stopped],['Other',0],['Unhealthy',0]].map(([label,n]) =>
+        `<div><dt>${label}</dt><dd>${n}</dd></div>`).join('')}</dl>
+      <p>Stopped VM alerts ${m.alertOnStopped?'on':'off'}</p>
+    </section>`;
+  });
+  return `<div class="section-intro">${icon('Server')} Simulated virtual machines · Read-only checks every 15 minutes</div>
+    <div class="vm-demo">${cards.join('')}</div>
+    <p class="extra">Unhealthy machines trigger alerts. Each cloud account can also flag stopped machines.</p>`;
+}
 function sectionBody() {
   const group = scoped();
   if(current==='google') return googlePreview(group);
+  if(current==='infra') return machinePreview(group);
   if(current==='alerts') {
     const n = incidents().reduce((s,a)=>s+a.count,0);
     const total = incidents().length;

@@ -1,12 +1,19 @@
 (() => {
   const month = 'November 2026';
   const clients = ['Northstar Health', 'Summit Legal', 'Harbour Studio'];
-  const services = ['Internet', 'Backups', 'Microsoft 365', 'Google Workspace'];
+  const services = ['Internet', 'Backups', 'Microsoft 365', 'Google Workspace', 'Cloud accounts'];
+  // Fictional month-end readings for the public preview only.
+  const virtualMachines = [
+    {provider:'AWS EC2', running:12, stopped:0},
+    {provider:'Azure Virtual Machines', running:8, stopped:2},
+    {provider:'Google Cloud Compute Engine', running:4, stopped:1}
+  ];
   const incidents = [
     { day: 6, client: 0, service: 0, minutes: 9, notices: 14, issue: 'Internet outage', outcome: 'The office link came back online after 9 minutes.' },
     { day: 12, client: 1, service: 2, minutes: 17, notices: 6, issue: 'Exchange Online outage', outcome: 'Mail access returned after 17 minutes.' },
     { day: 18, client: 0, service: 1, notices: 3, issue: 'File backup failed', outcome: 'A second run completed and passed verification.' },
     { day: 20, service: 3, minutes: 12, notices: 2, issue: 'Google Drive disruption', outcome: 'Google reported service restored after 12 minutes.' },
+    { day: 22, client: 0, service: 4, minutes: 15, notices: 2, issue: 'Unhealthy EC2 instance', outcome: 'The system check passed on the next reading.' },
     { day: 24, client: 1, service: 0, minutes: 7, notices: 8, issue: 'Internet outage', outcome: 'The office link came back online after 7 minutes.' },
     { day: 29, client: 2, service: 1, notices: 3, issue: 'Archive backup delayed', outcome: 'The archive finished 23 minutes behind schedule.' }
   ];
@@ -53,6 +60,10 @@
       </div>
       ${history}
       <div class="mr-series mr-dates" aria-hidden="true"><span></span><div><span>1 Nov</span><span>8</span><span>15</span><span>22</span><span>30</span></div></div>
+      <div class="mr-heading"><h3>Cloud accounts</h3><span class="mr-for">Month-end readings</span></div>
+      <ul class="mr-accounts">${virtualMachines.map((m, i) => all || i === index
+        ? `<li><strong>${m.provider}${all ? ' · ' + clients[i] : ''}</strong><span>${m.running} running · ${m.stopped} stopped · 0 unhealthy</span></li>`
+        : '').join('')}</ul>
       <div class="mr-heading"><h3>Incident log</h3><span class="mr-resolved">${total} of ${total} resolved</span></div>
       <p class="mr-note">Grouping related alerts reduced ${notices} notifications to ${total} ${total === 1 ? 'incident' : 'incidents'}.</p>
       <ol class="mr-events">

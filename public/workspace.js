@@ -17,10 +17,18 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     backups: ['Backups', 'DatabaseBackup'],
     cloud: ['Microsoft 365', 'Cloud'],
     google: ['Google Workspace', 'UsersRound'],
+    infra: ['Cloud accounts', 'Server'],
     reports: ['Reports', 'FileText']
   };
+  const providers = {
+    aws: {name:'AWS', scope:'EC2 region', icon:'Server'},
+    azure: {name:'Azure', scope:'Subscription', icon:'Cloud'},
+    gcp: {name:'Google Cloud', scope:'Project', icon:'Layers3'}
+  };
+  const infrastructureKind = kind => Object.hasOwn(providers,kind);
   const kinds = {
-    job: 'Scheduled job', backup: 'Backup', server: 'Server', network: 'Network', website: 'Website', m365: 'Microsoft 365', google: 'Google Workspace'
+    job: 'Scheduled job', backup: 'Backup', server: 'Server', network: 'Network', website: 'Website', m365: 'Microsoft 365', google: 'Google Workspace',
+    ...Object.fromEntries(Object.entries(providers).map(([key,p]) => [key,p.name]))
   };
   const guidance = {
     job: 'Run the success command only after the job completes. Use the failure command if it exits with an error.',
@@ -35,7 +43,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   const time = value => value ? new Date(value).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'}) : 'No check-ins yet';
   const percentage = value => Number.isFinite(value) ? value.toFixed(2).replace(/\.00$/, '') + '%' : '—';
   const totals = (count, label) => `${count} ${label}${count === 1 ? '' : 's'}`;
-  const managedKind = kind => kind === 'm365' || kind === 'google';
+  const managedKind = kind => kind === 'm365' || kind === 'google' || infrastructureKind(kind);
   const kindOptions = (manualOnly = false) => Object.entries(kinds)
     .filter(([key]) => !manualOnly || !managedKind(key))
     .map(([key, label]) => `<option value="${key}">${label}</option>`).join('');
@@ -77,6 +85,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
             <h2 id="ws-welcome-heading">Add your first monitor</h2>
             <p>Track a backup, server, website or scheduled job. Each check-in tells you when it last ran and whether it succeeded.</p>
             <button class="btn purple small" id="ws-first">${icon('Plus')} Add monitor</button>
+            <button id="ws-first-infra" data-view="infra" class="ws-link">Connect a cloud account ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-cloud" class="ws-link">Connect Microsoft 365 ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-google" class="ws-link">Connect Google Workspace ${icon('ArrowRight', 16)}</button>
           </div>
@@ -93,7 +102,8 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
               ['alerts','Open alerts','Bell','red'],
               ['backups','Backup success','DatabaseBackup','green'],
               ['cloud','Microsoft 365','Cloud','blue'],
-              ['google','Google Workspace','UsersRound','orange']
+              ['google','Google Workspace','UsersRound','orange'],
+              ['infra','Cloud accounts','Server','slate']
             ].map(([key,label,symbol,tone]) => `<button class="${tone}" data-view="${key}">
               <span>${icon(symbol,18)} ${label}</span><strong id="ws-count-${key}"></strong><small></small>
             </button>`).join('')}
@@ -122,6 +132,18 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         </section>
         <section id="ws-cloud" aria-label="Microsoft 365 tenants" hidden></section>
         <section id="ws-google" aria-label="Google Workspace" hidden></section>
+        <section id="ws-infra" aria-label="Cloud accounts" hidden>
+          <div class="ws-provider-picker">
+            ${Object.entries(providers).map(([key,p]) => `
+              <button id="ws-${key}-connect" class="ws-panel" data-connect="${key}" aria-label="Connect ${p.name}">
+                ${icon(p.icon,22)}<span>Connect ${p.name}<small>${p.scope}</small></span>${icon('Plus')}
+              </button>`).join('')}
+          </div>
+          <p id="ws-infra-limit" class="ws-error" hidden>The 50 monitor limit has been reached.</p>
+          <p class="ws-vm-intro">Office &amp; Cloud checks virtual machines every 15 minutes.</p>
+          <section id="ws-vm-summary" class="ws-panel" aria-label="Current virtual machine totals"></section>
+          <div id="ws-vm-accounts"></div>
+        </section>
         <section id="ws-reports" aria-label="Monthly reports" hidden></section>
         <section aria-label="Monitor overview" id="ws-dashboard" hidden>
           <div class="ws-filters" id="ws-statuses" role="group" aria-label="Filter by status">
@@ -157,6 +179,10 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   $('.ws-account span').title = email;
 
   function statusOf(m, now) {
+    if (infrastructureKind(m.kind) && m.lastResult === 'failure' && !m.cloud?.error) {
+      if (m.cloud?.unhealthy > 0) return ['alert', 'Unhealthy VMs', 'red'];
+      if (m.cloud?.alertOnStopped && m.cloud.stopped > 0) return ['alert', 'Stopped VMs', 'orange'];
+    }
     if (m.lastResult === 'failure') return ['alert', 'Failed', 'red'];
     if (now >= Date.parse(m.lastSeen || m.createdAt) + m.intervalMinutes * 60000) {
       return ['alert', 'Overdue', 'orange'];
@@ -297,13 +323,16 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     const guidance = [];
     if (members.some(m => m.kind === 'google')) guidance.push('Check Google’s provider-wide service status, the storage limit and the latest account reading in Google Workspace.');
     if (members.some(m => m.kind === 'm365')) guidance.push('Review Microsoft 365 service health, mailbox usage and connection permissions.');
+    if (members.some(m => infrastructureKind(m.kind))) guidance.push('Open Cloud accounts to check the latest reading, VM health and stopped VM alert settings.');
     if (members.some(m => !managedKind(m.kind))) guidance.push('Review the last check-in and the job logs.');
     openDialog('Alert details', `
       <p><strong>${escape(item.client || 'No client')}${item.group ? ' · ' + escape(item.group) : ''}</strong></p>
       <p>Started ${escape(time(item.startedAt))}${reopen ? ' · Acknowledged ' + escape(time(item.acknowledgedAt)) : ''}</p>
       <ul class="ws-members">${members.map(m => {
         const [,label,tone] = statusOf(m,Date.now());
-        return `<li><div><strong>${escape(m.name)}</strong><small>${escape(kinds[m.kind] || kinds.job)} · ${escape(time(m.lastSeen))}</small></div>
+        const reasons = infrastructureKind(m.kind) ? vmAlerts(m, Date.now()) : [];
+        return `<li><div><strong>${escape(m.name)}</strong><small>${escape(kinds[m.kind] || kinds.job)} · ${escape(time(m.lastSeen))}</small>
+          ${reasons.map(([,text]) => `<small>${escape(text)}</small>`).join('')}</div>
           <span class="status ${tone}">${label}</span></li>`;
       }).join('')}</ul>
       <p>${members.length > 1 ? 'Check the shared connection or service first. ' : ''}${guidance.join(' ')} A successful check-in clears the affected monitor.</p>
@@ -450,6 +479,80 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     }
   }
 
+  const vmMetrics = {total:'Total VMs', running:'Running', stopped:'Stopped', other:'Other', unhealthy:'Unhealthy'};
+  function vmCounts(source, showRegions = false) {
+    const labels = showRegions ? {...vmMetrics, regions:'Regions'} : vmMetrics;
+    return `<dl class="ws-vm-counts">${Object.entries(labels).map(([key,label]) => `
+      <div><dt>${label}</dt><dd data-vm="${key}">${Number.isSafeInteger(source[key]) ? source[key].toLocaleString() : '—'}</dd></div>`).join('')}
+    </dl>`;
+  }
+
+  // Never add stale or unavailable observations to current totals. Unhealthy
+  // describes VM health and can overlap with a VM's power state.
+  function vmSnapshot(m, now) {
+    const cloud = m.cloud;
+    if (!cloud || !Object.keys(vmMetrics).every(key => Number.isSafeInteger(cloud[key]))) return 'pending';
+    const age = now - Date.parse(cloud.observedAt || m.lastSeen);
+    return cloud.error || !Number.isFinite(age) || age >= (m.intervalMinutes || 45) * 60000 ? 'stale' : 'current';
+  }
+
+  function vmSummary(list, now) {
+    const active = list.filter(({monitor}) => vmSnapshot(monitor,now) === 'current');
+    const values = {};
+    if (active.length) {
+      for (const key of Object.keys(vmMetrics)) {
+        values[key] = active.reduce((sum,item) => sum + item.monitor.cloud[key], 0);
+      }
+    }
+    return {values, current:active.length};
+  }
+
+  function vmAlerts(m, now) {
+    const cloud = m.cloud || {};
+    if (cloud.error) return [['error', 'The latest cloud check failed. Review the connection settings.']];
+    if (vmSnapshot(m,now) === 'stale') return [['stale','The previous VM counts are stale and excluded from current totals.']];
+    const reasons = [];
+    if (cloud.unhealthy > 0) reasons.push(['unhealthy', totals(cloud.unhealthy,'unhealthy VM')]);
+    if (cloud.alertOnStopped && cloud.stopped > 0) reasons.push(['stopped', `${totals(cloud.stopped,'stopped VM')} · alerts enabled`]);
+    return reasons;
+  }
+
+  function infrastructure(list, now) {
+    const host = $('#ws-vm-accounts');
+    const summary = $('#ws-vm-summary');
+    const atLimit = monitors.length >= 50;
+    for (const button of root.querySelectorAll('[data-connect]')) button.disabled = atLimit;
+    $('#ws-infra-limit').hidden = !atLimit;
+    host.replaceChildren();
+    if (!list.length) {
+      summary.innerHTML = `<div class="ws-blank">${icon('Server',30)}<strong>Connect a cloud account</strong>
+        <span>Choose AWS, Azure or Google Cloud to see VM health for the selected client.</span></div>`;
+      return;
+    }
+    const {values,current} = vmSummary(list, now);
+    summary.innerHTML = `
+      <div class="ws-tools"><h2>Virtual machines</h2><span>${current} of ${list.length} connections reporting</span></div>
+      ${vmCounts(values)}
+      <p>Totals include unhealthy VMs and exclude stale readings. Stopped VMs trigger alerts only when enabled.</p>`;
+    for (const item of list) {
+      const m = item.monitor, cloud = m.cloud || {};
+      const snapshot = vmSnapshot(m,now);
+      const {name,scope} = providers[m.kind];
+      const alerts = vmAlerts(m,now).filter(([reason]) => reason !== 'error');
+      const preference = typeof cloud.alertOnStopped === 'boolean'
+        ? `Stopped VM alerts ${cloud.alertOnStopped ? 'on' : 'off'}` : '';
+      const card = tenantCard(item, `
+        ${snapshot === 'pending' ? '<p class="ws-awaiting">Waiting for the first VM reading.</p>' : vmCounts(cloud,true)}
+        <div class="ws-cloud-summary">
+          <strong>${name} · ${scope}</strong>
+          ${preference ? `<span>${preference}</span>` : ''}
+          ${alerts.map(([reason,text]) => `<strong class="ws-vm-warning" data-reason="${reason}">${text}</strong>`).join('')}
+        </div>`, monitor => connectCloud(m.kind,monitor));
+      card.dataset.provider = m.kind;
+      host.append(card);
+    }
+  }
+
   function renderOverview(data, alerts) {
     const healthy = data.filter(d => d.status[0] === 'healthy').length;
     const open = alerts.filter(a => !a.acknowledgedAt).length;
@@ -464,6 +567,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     const states = Object.values(google?.services || {});
     metric('google', states.length ? `${states.filter(s => s === 'healthy').length} / ${states.length}` : '—',
       states.length ? 'Services without reported issues' : totals(tenants.length,'connection'));
+    const accounts = data.filter(d => infrastructureKind(d.monitor.kind));
+    const {values,current} = vmSummary(accounts, Date.now());
+    metric('infra',accounts.length,current ? `${values.running} of ${values.total} VMs running` : (accounts.length ? 'No current readings' : 'Connect a provider'));
     incidentList($('#ws-recent'), alerts.slice(0,3));
     historyForClient();
   }
@@ -492,10 +598,11 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     $('#ws-alerts').hidden = view !== 'alerts';
     $('#ws-cloud').hidden = view !== 'cloud';
     $('#ws-google').hidden = view !== 'google';
+    $('#ws-infra').hidden = view !== 'infra';
     $('#ws-reports').hidden = view !== 'reports';
     $('.ws-client').hidden = !monitors.length || view === 'reports';
     $('.ws-refresh').hidden = view === 'reports';
-    $('#ws-add').hidden = welcome || view === 'reports' || view === 'cloud' || view === 'google';
+    $('#ws-add').hidden = welcome || view === 'reports' || view === 'cloud' || view === 'google' || view === 'infra';
     $('#ws-connect').hidden = view !== 'cloud';
     $('#ws-google-connect').hidden = view !== 'google';
     $('#ws-add').disabled = $('#ws-connect').disabled = $('#ws-google-connect').disabled = monitors.length >= 50;
@@ -513,6 +620,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     }
     if (view === 'cloud') microsoft(data.filter(d => d.monitor.kind === 'm365'));
     if (view === 'google') googleWorkspace(data.filter(d => d.monitor.kind === 'google'));
+    if (view === 'infra') infrastructure(data.filter(d => infrastructureKind(d.monitor.kind)), now);
     if (view === 'reports' && (openReports || !$('#ws-reports').childElementCount)) {
       window.openMonthlyReport({
         root:$('#ws-reports'), api, email, client:selectedClient(),
@@ -528,6 +636,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     $('#ws-kind').hidden = backups;
     $('#ws-list-title').textContent = backups ? 'Backup jobs' : 'Monitors';
     const kind = backups ? 'backup' : $('#ws-kind').value;
+    $('#ws-commands').hidden = managedKind(kind) || (!kind && data.length > 0 && data.every(d => managedKind(d.monitor.kind)));
     const matches = data.filter(({monitor:m}) => !kind || (m.kind || 'job') === kind);
     const inFilter = key => item => key === 'all' || item.status[0] === key;
     for (const button of root.querySelectorAll('[data-filter]')) {
@@ -764,6 +873,13 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   function connectGoogle(monitor) {
     if (writing) return;
     window.setupGoogle({root,api,refresh:reload,client:monitor?.client ?? selectedClient() ?? '',monitor});
+  }
+  function connectCloud(provider, monitor) {
+    if (writing) return;
+    window.setupCloud({root, api, refresh:reload, client:monitor?.client ?? selectedClient() ?? '', monitor, provider});
+  }
+  for (const button of root.querySelectorAll('[data-connect]')) {
+    button.onclick = () => connectCloud(button.dataset.connect);
   }
   $('#ws-google-connect').onclick = $('#ws-first-google').onclick = () => connectGoogle();
   $('#ws-connect').onclick = $('#ws-first-cloud').onclick = () => connectMicrosoft();

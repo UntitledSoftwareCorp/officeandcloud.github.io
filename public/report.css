@@ -77,6 +77,9 @@
 .mr-events li { display: grid; grid-template-columns: 70px 1fr; border-top: 1px solid #e8e9f2; padding: 10px 0; break-inside: avoid }
 .mr-events time { color: #5b3ec4; font-weight: 600 }
 .mr-events p { margin-top: 2px }
+.mr-accounts { list-style:none; color:#59627b; font-size:12px }
+.mr-accounts li { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px 8px; padding:7px 0; border-top:1px solid #e8e9f2; break-inside:avoid }
+.mr-accounts strong { font-weight:590; color:#141933 }
 .mr-foot { border-top: 1px solid #e8e9f2; padding-top: 12px; font-size: 11px }
 @container (max-width: 480px) {
   .mr-metrics { padding: 0 13px }
@@ -95,6 +98,9 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .mr-heading { margin-top: 16px }
-  .mr-events li { padding-block: 7px }
+  .mr-heading { margin:14px 0 8px }
+  .mr-events li { padding-block:5px }
+  .mr-accounts li { padding-block:4px }
+  .mr-title { margin-top:15px }
+  .mr-metrics { margin-top:12px; padding-block:12px }
 }

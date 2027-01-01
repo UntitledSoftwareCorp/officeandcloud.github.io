@@ -22,8 +22,9 @@
   };
   const clientLabel = client => client === null ? 'All clients' : client || 'No client';
   const providers = {m365:'Microsoft 365', google:'Google Workspace'};
-  const familyLabel = {uptime:'Uptime', backup:'Backups', ...providers};
-  const kindLabel = {network:'Network', website:'Website', server:'Server', job:'Job', backup:'Backup', ...providers};
+  const infrastructure = {aws:'AWS EC2', azure:'Azure Virtual Machines', gcp:'Google Cloud Compute Engine'};
+  const familyLabel = {uptime:'Uptime', backup:'Backups', ...providers, infrastructure:'Cloud accounts'};
+  const kindLabel = {network:'Network', website:'Website', server:'Server', job:'Job', backup:'Backup', ...providers, ...infrastructure};
   const company = 'Office & Cloud';
   // Use only text nodes for user, directory and service data, on screen and in print.
   function add(parent, tag, cls, value) {
@@ -176,9 +177,34 @@
       add(name, 'p', 'sub', [clientLabel(monitor.client), kindLabel[monitor.kind],
         monitor.removedAt ? 'Removed ' + stamp(monitor.removedAt) : ''].filter(Boolean).join(' · '));
       const details = add(row, 'div');
-      add(details, 'strong', '', monitor.knownMinutes ? percent(monitor.availability) + ' uptime' : 'No measured time');
+      const metric = Object.hasOwn(infrastructure, monitor.kind) ? ' monitor health' : ' uptime';
+      add(details, 'strong', '', monitor.knownMinutes ? percent(monitor.availability) + metric : 'No measured time');
       if (monitor.knownMinutes) add(details, 'p', 'sub', duration(monitor.knownMinutes) + ' observed · ' + duration(monitor.downMinutes) + ' down');
       if (monitor.kind === 'backup') add(details, 'p', 'sub', count(monitor.successes) + ' passed · ' + count(monitor.failures) + ' failed');
+    }
+  }
+
+  function vmDetails(parent, accounts) {
+    if (!accounts.length) return;
+    add(add(parent, 'div', 'section'), 'h3', '', 'Cloud accounts');
+    add(parent, 'p', 'sub', 'Last virtual machine reading for each account in this period. Unhealthy machines are included in the total. Each account counts as one monitor. Health reflects failed checks, missed readings and stopped machines where alerts are enabled.');
+    for (const {kind, name, client, cloud, lastSeen} of accounts) {
+      const item = add(parent, 'div', 'snapshot');
+      item.dataset.kind = kind;
+      add(item, 'strong', '', infrastructure[kind] + ' · ' + name + ' · ' + clientLabel(client));
+      if (!cloud || cloud.error) {
+        add(item, 'p', 'sub', 'The last collection failed. Previous counts are omitted.');
+        continue;
+      }
+      const summary = add(item, 'dl', 'vms');
+      for (const key of ['total','running','stopped','other','unhealthy','regions']) {
+        const field = add(summary, 'div');
+        add(field, 'dt', '', key[0].toUpperCase() + key.slice(1));
+        add(field, 'dd', '', Number.isFinite(cloud[key]) ? count(cloud[key]) : '—');
+      }
+      const observed = cloud.observedAt || lastSeen;
+      add(item, 'p', 'sub', 'Stopped VM alerts ' + (cloud.alertOnStopped ? 'on' : 'off')
+        + (observed ? ' · Observed ' + stamp(observed) : ''));
     }
   }
 
@@ -208,6 +234,7 @@
       // Earlier Microsoft-only reports did not include a provider key.
       cloudDetails(paper, kind, data.cloud.filter(tenant => (tenant.kind ?? 'm365') === kind));
     }
+    vmDetails(paper, data.cloud.filter(account => Object.hasOwn(infrastructure,account.kind)));
     monitorDetails(paper, data.monitors);
     add(paper, 'p', 'foot', 'All times are UTC. Incident outcomes reflect the end of the reporting period.'
       + (data.monitors.some(m => Object.hasOwn(providers, m.kind)) ? ' Cloud percentages measure monitor health, including service issues, capacity warnings and missed or failed data collection.' : ''));

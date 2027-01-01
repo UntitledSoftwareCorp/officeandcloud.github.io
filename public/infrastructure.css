@@ -1,0 +1,23 @@
+#infra-dialog{width:min(580px,95vw);padding:28px;font-size:14px;line-height:1.55;color:var(--ink);letter-spacing:-.01em;max-height:92dvh;overscroll-behavior:contain}
+#infra-dialog h2{font-size:24px;letter-spacing:-.04em;line-height:1.25;text-align:left;margin:0 0 8px}
+#infra-dialog p{font-size:14px;color:var(--muted);line-height:1.55;margin:6px 0 14px}
+#infra-dialog label{display:block;font-weight:580;font-size:13px;color:var(--ink)}
+#infra-dialog .ia-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#infra-dialog input:not([type=checkbox]),#infra-dialog select{display:block;font:inherit;font-weight:450;width:100%;min-width:0;background:#fff;border:1px solid #cfd4e2;border-radius:9px;padding:10px 12px;margin:4px 0 13px}
+#infra-dialog input[readonly],#infra-dialog select:disabled{background:#f6f7fb;color:#525971;opacity:1}
+#infra-dialog input[type=checkbox]{accent-color:var(--primary);vertical-align:middle;margin:0 6px 1px 0}
+#infra-dialog .ia-data{border-radius:12px;background:#f7f8fc;padding:14px 16px;overflow-wrap:anywhere;margin-bottom:14px}
+#infra-dialog .ia-data summary{font-size:14px;padding:0;display:list-item;font-weight:630;color:#5533bd;cursor:pointer}
+#infra-dialog .ia-data ol{padding-left:18px}
+#infra-dialog .ia-data li{font-size:13px;line-height:1.56;margin-top:8px}
+#infra-dialog .ia-data p{font-size:13px;margin-bottom:8px}
+#infra-dialog .ia-data code{font-size:12px;user-select:all}
+#infra-dialog a{font-weight:560;text-decoration:underline;color:#5932c2}
+#infra-dialog .ia-bottom{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
+#infra-dialog small{display:block;color:var(--muted);font-size:12px;margin-top:10px;line-height:1.5;overflow-wrap:anywhere}
+#infra-dialog .btn.small{padding:0 16px}
+#infra-dialog button:disabled{opacity:.6;cursor:wait}
+#infra-dialog [role=status]:not(:empty){margin-top:14px;color:#5235ba}
+#infra-dialog .ia-message.problem{color:#a92834}
+#infra-dialog #infra-download{margin:8px 0}
+@media(max-width:520px){#infra-dialog{padding:20px}#infra-dialog .ia-grid{grid-template-columns:1fr;gap:0}#infra-dialog input:not([type=checkbox]),#infra-dialog select{font-size:16px}#infra-dialog .btn.small{flex:1 1 auto;padding-inline:11px}}

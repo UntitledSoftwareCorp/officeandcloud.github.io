@@ -60,6 +60,9 @@
 .month-coverage li {grid-template-columns:1fr 1fr}
 .month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:3px}
 .month-sub+.month-snapshot {margin-top:10px}
+.month-vms {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:8px 0;padding:9px 14px;background:#f6f7fc;border-radius:9px}
+.month-vms dt {color:var(--muted);font-size:12px}
+.month-vms dd {font-size:16px;font-weight:625}
 .month-foot {border-top:1px solid var(--line);margin-top:15px;padding-top:14px;font-size:12px}
 .month-blank {margin-top:28px;padding:32px;background:#f7f8fd;text-align:center;border-radius:12px}
 .month-blank p {max-width:440px;margin:8px auto 0}
@@ -69,6 +72,7 @@
   .month-tools input,.month-tools select {font-size:16px}
 }
 @media screen and (max-width:690px) {
+  .month-vms {grid-template-columns:repeat(3,minmax(0,1fr));padding:9px}
   #monthly-paper {padding:18px;font-size:13px}
   .month-mast {gap:4px}
   .month-brand {font-size:18px}
@@ -127,5 +131,7 @@
   .month-log li,.month-coverage li,.month-snapshot {padding:5px 0}
   .month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:1px}
   .month-foot {margin-top:10px;padding-top:8px}
+  .month-vms {margin-block:5px;padding-block:5px}
+  .month-vms dd {font-size:10pt}
   .month-log li {grid-template-columns:96px minmax(0,1fr) 108px}
 }
