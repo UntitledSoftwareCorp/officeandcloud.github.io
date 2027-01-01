@@ -1,8 +1,15 @@
+#ws-infra .ia-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;margin:22px 0 12px}
+#ws-infra .ia-heading .ws-vm-heading{margin:0}
 #infra-dialog{width:min(580px,95vw);padding:28px;font-size:14px;line-height:1.55;color:var(--ink);letter-spacing:-.01em;max-height:92dvh;overscroll-behavior:contain}
 #infra-dialog h2{font-size:24px;letter-spacing:-.04em;line-height:1.25;text-align:left;margin:0 0 8px}
 #infra-dialog p{font-size:14px;color:var(--muted);line-height:1.55;margin:6px 0 14px}
 #infra-dialog label{display:block;font-weight:580;font-size:13px;color:var(--ink)}
-#infra-dialog .ia-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#infra-dialog .ia-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#infra-dialog .ia-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
+#infra-dialog .ia-actions .ws-link{white-space:normal}
+#infra-dialog .ia-actions .btn.small{height:auto;min-height:42px;white-space:normal}
+#infra-dialog #infra-scopes{margin:0 0 4px}
+#infra-dialog #infra-aws-fields select{margin-bottom:8px;text-overflow:ellipsis}
 #infra-dialog input:not([type=checkbox]),#infra-dialog select{display:block;font:inherit;font-weight:450;width:100%;min-width:0;background:#fff;border:1px solid #cfd4e2;border-radius:9px;padding:10px 12px;margin:4px 0 13px}
 #infra-dialog input[readonly],#infra-dialog select:disabled{background:#f6f7fb;color:#525971;opacity:1}
 #infra-dialog input[type=checkbox]{accent-color:var(--primary);vertical-align:middle;margin:0 6px 1px 0}

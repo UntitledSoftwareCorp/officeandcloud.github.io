@@ -1,5 +1,323 @@
 'use strict';
 
+// The same dialog is also opened from Cloud accounts. Only this dialog handles
+// the temporary CloudFormation URL. Credentials stay in AWS.
+window.awsEc2Regions=('us-east-1 us-east-2 us-west-1 us-west-2 af-south-1 ap-east-1 ap-east-2 '+
+  'ap-south-1 ap-south-2 ap-southeast-1 ap-southeast-2 ap-southeast-3 ap-southeast-4 ap-southeast-5 ap-southeast-6 ap-southeast-7 '+
+  'ap-northeast-1 ap-northeast-2 ap-northeast-3 ca-central-1 ca-west-1 eu-central-1 eu-central-2 eu-west-1 eu-west-2 eu-west-3 '+
+  'eu-north-1 eu-south-1 eu-south-2 il-central-1 me-south-1 me-central-1 mx-central-1 sa-east-1').split(' ').sort();
+
+window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,onCancel,forVm=false}) {
+  if (root.querySelector('#aws-account-dialog')) return;
+  const dialog=document.createElement('dialog');
+  dialog.id='aws-account-dialog';
+  dialog.setAttribute('aria-labelledby','aws-title');
+  root.append(dialog);
+  const $=selector=>dialog.querySelector(selector);
+  const call=(action,data)=>api('/v1/sites',{action,...data});
+  const live=()=>dialog.open && dialog.isConnected;
+  let active=link && !link.pending ? link : null;
+  let pending=link?.pending ? link : link?.replacement;
+  let saved, verified, timer, until, busy=false;
+  const target=()=>({id:pending.id,externalId:pending.externalId,...(active?{replacement:true}:{})});
+  const permissions=account=>[account.billing?'Cost Explorer':'', account.cognito?'Cognito':'',
+    account.regions?.length?'EC2 in '+account.regions.join(', '):''].filter(Boolean).join(' · ');
+
+  function status(message,problem=false) {
+    const node=$('#aws-status');
+    node.textContent=message;
+    node.classList.toggle('ws-error',problem);
+    if (problem) node.scrollIntoView({block:'nearest'});
+  }
+  function lock(value) {
+    busy=value;
+    for (const el of dialog.querySelectorAll('button,input,select')) el.disabled=value;
+  }
+  function stopChecks() {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange',onReturn);
+  }
+  function close() {
+    stopChecks();
+    dialog.close();
+    dialog.remove();
+    if (verified) onDone(verified);
+    else onCancel(saved);
+  }
+  dialog.oncancel=e=>{e.preventDefault(); if (!busy) close();};
+  function view(title,content) {
+    stopChecks();
+    busy=false;
+    dialog.innerHTML='<h2 id="aws-title" tabindex="-1"></h2>'+content;
+    $('#aws-title').textContent=title;
+    $('#aws-close').onclick=close;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
+    $('#aws-title').focus({preventScroll:true});
+  }
+  function advanced(account) {
+    const details=$('#aws-advanced');
+    details.hidden=!account;
+    if (!account) return;
+    details.innerHTML=`
+      <summary>Advanced setup</summary>
+      <small>Role ARN</small><code id="aws-arn"></code>
+      <small>External ID</small><code id="aws-external"></code>
+      <p>For manual setup, review the template and upload it to
+        <a href="https://ca-central-1.console.aws.amazon.com/cloudformation/home?region=ca-central-1"
+          target="_blank" rel="noopener noreferrer">CloudFormation</a>. Create the stack once per account.</p>
+      <button type="button" class="btn small light" id="aws-download">Download template</button>`;
+    $('#aws-arn').textContent=account.roleArn;
+    $('#aws-external').textContent=account.externalId;
+    $('#aws-download').onclick=()=>{
+      const a=document.createElement('a');
+      const url=URL.createObjectURL(new Blob([JSON.stringify(account.template,null,2)],{type:'application/json'}));
+      a.href=url;
+      a.download='OfficeAndCloud-AWS.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    };
+  }
+
+  function edit() {
+    const existing=pending || active;
+    view(existing?'Manage AWS connection':'Connect AWS',`
+      <p>Choose read-only access for this account. Sign in directly with AWS. Office &amp; Cloud never asks for your password or access keys.</p>
+      <form id="aws-form" autocomplete="off">
+        <div class="aws-pair">
+          <label>AWS account ID<input name="account" required inputmode="numeric" pattern="[0-9]{12}" maxlength="12" placeholder="12 digits"></label>
+          <label>Connection name<input name="name" maxlength="80" placeholder="Optional"></label>
+        </div>
+        <button id="aws-existing" type="button" class="ws-link" hidden>Manage existing connection</button>
+        <div class="aws-options">
+          <label><input type="checkbox" name="billing">Costs by service
+            <small>Cost Explorer can read account costs and usage. Website queries filter by a cost allocation tag and may incur AWS fees.</small></label>
+          <label><input type="checkbox" name="cognito">Cognito users
+            <small>List user pools and users in this account. Each website reads users from its selected pool.</small></label>
+          <label><input type="checkbox" name="ec2">Virtual machines
+            <small>Read EC2 instance status in the regions you select.</small></label>
+          <div id="aws-regions" hidden>
+            <div id="aws-choices"></div>
+            <button type="button" class="ws-link" id="aws-add-region">+ Add region</button>
+          </div>
+        </div>
+        <small id="aws-change-note" hidden>Changing permissions requires a new AWS stack. Keep the current stack until we verify the new connection.</small>
+        <details id="aws-advanced" hidden></details>
+        <div id="aws-status" role="status"></div>
+        <div class="aws-actions">
+          <button type="button" id="aws-close" class="btn light small">Cancel</button>
+          <button type="submit" id="aws-prepare" class="btn purple small">Continue</button>
+        </div>
+      </form>`);
+    const form=$('#aws-form'), field=name=>form.elements.namedItem(name);
+    field('account').value=existing?.account || '';
+    field('name').value=existing?.name || '';
+    field('account').readOnly=field('name').readOnly=!!existing;
+    field('billing').checked=!!existing?.billing;
+    field('cognito').checked=!!existing?.cognito;
+    field('ec2').checked=!!existing?.regions?.length || (forVm && !pending);
+    $('#aws-change-note').hidden=!active;
+    if (active && !pending) {
+      advanced(active);
+      $('#aws-prepare').textContent='Review changes';
+      const check=document.createElement('button');
+      check.type='button';
+      check.className='ws-link';
+      check.textContent='Verify current access';
+      check.onclick=async()=>{
+        lock(true);
+        status('Checking the current AWS role…');
+        try {
+          await call('connect',{id:active.id,externalId:active.externalId});
+          if (live()) status('Current AWS role verified. Unsaved changes are excluded.');
+        } catch(e) {
+          if (live()) status(e.message,true);
+        } finally {if (live()) lock(false);}
+      };
+      $('#aws-advanced').append(check);
+    }
+    if (existing) $('#aws-close').textContent=pending?'Finish later':'Close';
+    const choices=$('#aws-choices');
+    const selected=()=>Array.from(choices.querySelectorAll('select'),el=>el.value);
+    function addRegion(region) {
+      const row=document.createElement('div');
+      row.innerHTML='<label>EC2 region<select name="region" required></select></label><button type="button" class="ws-link">Remove</button>';
+      const select=row.querySelector('select');
+      for (const value of window.awsEc2Regions) select.add(new Option(value,value));
+      select.value=region;
+      row.querySelector('button').onclick=()=>{
+        row.remove();
+        if (!choices.children.length) {
+          field('ec2').checked=false;
+          $('#aws-regions').hidden=true;
+          field('ec2').focus();
+        } else $('#aws-add-region').focus();
+      };
+      choices.append(row);
+      return select;
+    }
+    for (const region of existing?.regions || []) addRegion(region);
+    field('ec2').onchange=()=>{
+      $('#aws-regions').hidden=!field('ec2').checked;
+      if (field('ec2').checked && !choices.children.length) addRegion('ca-central-1');
+    };
+    field('ec2').onchange();
+    $('#aws-add-region').onclick=()=>{
+      const used=selected();
+      if (used.length<window.awsEc2Regions.length) addRegion(window.awsEc2Regions.find(r=>!used.includes(r))).focus();
+    };
+    field('account').oninput=()=>{
+      const other=!existing && links.find(l=>l.kind==='aws' && l.account===field('account').value);
+      $('#aws-existing').hidden=!other;
+      status(other?'This account already has a connection. Manage it to change permissions.':'');
+      $('#aws-existing').onclick=()=>{
+        active=other.pending?null:other;
+        pending=other.pending?other:other.replacement;
+        if (pending) review();
+        else edit();
+      };
+    };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if (busy) return;
+      if (!$('#aws-existing').hidden) return $('#aws-existing').focus();
+      const account=field('account').value.trim(), name=field('name').value.trim() || 'AWS '+account;
+      const billing=field('billing').checked, cognito=field('cognito').checked;
+      const regions=field('ec2').checked?selected().sort():[];
+      if (!billing && !cognito && !regions.length) return status('Select at least one permission.',true);
+      if (new Set(regions).size!==regions.length) return status('Choose each EC2 region once.',true);
+      const matches=l=>l && l.cognito===cognito && l.billing===billing && [...(l.regions || [])].sort().join()===regions.join();
+      if (matches(pending)) return review();
+      if (matches(active)) return status('These permissions are already active. Select different permissions or close this window.');
+      lock(true);
+      status('Preparing your AWS connection…');
+      try {
+        const result=await call('prepare',{kind:'aws',name,account,billing,cognito,regions,...(existing?{id:existing.id}:{})});
+        if (!live()) return;
+        pending=result.link;
+        saved=active?{...active,replacement:pending}:pending;
+        review();
+      } catch (e) {
+        if (live()) {lock(false);status(e.message,true);}
+      }
+    };
+  }
+
+  function review() {
+    view(active?'Approve permission changes':'Approve access in AWS',`
+      <div class="aws-summary"><strong id="aws-account"></strong><small id="aws-scope"></small>
+        <button id="aws-edit" type="button" class="ws-link">Edit permissions</button></div>
+      <p>Sign in to the account above. Review the prefilled CloudFormation page, acknowledge the named IAM role and choose <strong>Create stack</strong>. We’ll verify access automatically.</p>
+      <div id="aws-launch-row">
+        <a id="aws-launch" class="btn purple small" target="_blank" rel="noopener noreferrer" hidden>Connect with AWS ↗</a>
+        <button type="button" class="ws-link" id="aws-refresh">Refresh link</button>
+      </div>
+      <small id="aws-lifetime">The AWS link expires in 30 minutes. You’ll need permission to create a stack and an IAM role.</small>
+      <div id="aws-status" role="status"></div>
+      <details id="aws-advanced"></details>
+      <div class="aws-actions">
+        <button id="aws-cancel-change" type="button" class="ws-link ws-remove" hidden>Discard changes</button>
+        <button id="aws-close" type="button" class="btn light small">Finish later</button>
+        <button id="aws-verify" type="button" class="btn light small">Check now</button>
+      </div>`);
+    $('#aws-account').textContent=pending.name+' · '+pending.account;
+    $('#aws-scope').textContent=permissions(pending);
+    $('#aws-edit').onclick=edit;
+    $('#aws-verify').onclick=()=>verify(true);
+    $('#aws-cancel-change').hidden=!active;
+    $('#aws-cancel-change').onclick=async()=>{
+      stopChecks();
+      lock(true);
+      try {
+        const {link}=await call('cancelChange',target());
+        if (!live()) return;
+        saved=active={vmCount:active.vmCount,...link};
+        const discarded=pending.roleArn;
+        pending=null;
+        edit();
+        status('Your original access is unchanged. If you created a new stack for '+discarded+', remove that unused stack in AWS.');
+      } catch(e) {
+        if (live()) {lock(false);status(e.message,true);}
+      }
+    };
+    if (active) $('#aws-lifetime').textContent+=' Keep the original stack until this change is verified.';
+    advanced(pending);
+    const launch=$('#aws-launch'),refresh=$('#aws-refresh');
+    refresh.onclick=async()=>{
+      launch.hidden=true;
+      refresh.disabled=true;
+      refresh.textContent='Creating link…';
+      status('');
+      try {
+        const {url}=await call('launch',target());
+        if (!launch.isConnected) return;
+        const u=new URL(url);
+        if (u.origin!=='https://ca-central-1.console.aws.amazon.com' || u.username || u.password ||
+          u.pathname!=='/cloudformation/home' || !u.hash.startsWith('#/stacks/create/review?')) throw Error();
+        launch.href=u.href;
+        launch.hidden=false;
+      } catch {
+        if (launch.isConnected) status('Couldn’t create an AWS link. Refresh it or use Advanced setup.',true);
+      } finally {
+        refresh.textContent='Refresh link';
+        refresh.disabled=busy;
+      }
+    };
+    launch.onclick=()=>{
+      stopChecks();
+      until=Date.now()+180000;
+      document.addEventListener('visibilitychange',onReturn);
+      status('Waiting for AWS approval. You can leave this window open while the stack is created.');
+      timer=setTimeout(()=>verify(false),6000);
+    };
+    refresh.onclick();
+  }
+
+  // Poll only after the user opens AWS. Bound attempts, never overlap requests
+  // and stop when the modal changes or the user leaves the workspace.
+  function onReturn() {
+    if (!document.hidden) verify(false);
+  }
+  async function verify(manual) {
+    if (!live()) return stopChecks();
+    if (busy) return;
+    clearTimeout(timer);
+    if (!manual && Date.now()>=until) {
+      stopChecks();
+      status('Automatic checks paused. Choose Check now after AWS finishes creating your stack.');
+      return;
+    }
+    lock(true);
+    if (manual) status('Checking the AWS role…');
+    try {
+      const {link}=await call('connect',target());
+      if (!live()) return;
+      verified={vmCount:active?.vmCount || 0,...link};
+    } catch(e) {
+      if (!live()) return;
+      lock(false);
+      if (!manual && Date.now()<until) {
+        status('Waiting for AWS. We’ll check again shortly.');
+        timer=setTimeout(()=>verify(false),12000);
+      } else {
+        stopChecks();
+        status(e.message+' If AWS is still creating your stack, wait for it to finish and check again.',true);
+      }
+      return;
+    }
+    if (!active) return close();
+    view('AWS connection updated',`
+      <p>The new role is verified. Remove the old CloudFormation stack in AWS to revoke its access.</p>
+      <small>Old role to retire</small><code id="aws-old"></code>
+      <small>New role to keep</small><code id="aws-new"></code>
+      <div class="aws-actions"><button id="aws-close" type="button" class="btn purple small">Done</button></div>`);
+    $('#aws-old').textContent=active.roleArn;
+    $('#aws-new').textContent=verified.roleArn;
+  }
+  if (pending) review();
+  else edit();
+};
+
 // All website data belongs to the signed-in workspace. Only the directory dialog
 // asks for user records, and its page data is discarded as soon as it closes.
 window.createWebsites = function createWebsites({root,api,icon,refresh}) {
@@ -150,9 +468,9 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
     clearTimeout(expiryTimer);
     const visible=sites.filter(site=>client===null || site.client===client);
     list.replaceChildren();
-    const pending=links.filter(l=>l.pending).length;
+    const pending=links.some(l=>l.pending || l.replacement);
     $('#site-connections').innerHTML=icon('CloudCog')+' Connections'+(links.length ? ' ('+links.length+')':'');
-    notice.textContent=pending ? 'Finish AWS role setup in Connections to use it on your sites.' : '';
+    notice.textContent=pending ? 'Finish AWS setup in Connections.' : '';
     if (!visible.length) {
       list.innerHTML=`<div class="ws-panel site-empty">
         <span>${icon('Globe',28)}</span><h2>${sites.length ? 'No websites for this client' : 'Monitor your websites'}</h2>
@@ -297,10 +615,12 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
   function syncLinks(site) {
     const form=$('#site-form');
     if (!form) return;
-    const aws=$('#site-first-aws'), pending=links.find(l=>l.kind==='aws' && l.pending);
-    aws.hidden=links.some(l=>l.kind==='aws' && !l.pending);
-    aws.textContent=pending?'Finish AWS setup':'Connect AWS';
-    aws.onclick=()=>linkForm('aws',pending);
+    const aws=$('#site-first-aws'), accounts=links.filter(l=>l.kind==='aws');
+    const pending=accounts.find(l=>l.pending || l.replacement);
+    const existing=pending || accounts[0];
+    aws.hidden=!pending && accounts.some(l=>l.cognito || l.billing);
+    aws.textContent=pending?'Finish AWS setup':existing?'Manage AWS':'Connect AWS';
+    aws.onclick=()=>linkForm('aws',existing);
     for (const key of ['directory',...providers]) {
       const select=field(form,key), directory=key==='directory';
       const active=links.filter(l=>!l.pending && (directory ? l.kind==='aws' && l.cognito : l.kind===key && (key!=='aws' || l.billing)));
@@ -337,7 +657,7 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
           ${input('client','Client (optional)',site?.client,'maxlength="80" list="site-client-list"'+(site?' readonly':''))}
           <datalist id="site-client-list">${clients.filter(Boolean).map(c=>option(c,c)).join('')}</datalist>
         </div>
-        <div class="site-tip"><span>Use one AWS connection across websites for Cognito and costs.</span>
+        <div class="site-tip"><span>Share one AWS connection across websites and EC2 monitors.</span>
           <div class="site-link-actions">
             <button id="site-first-aws" type="button" class="ws-link"></button>
             <button id="site-open-links" type="button" class="ws-link">All connections ${icon('ArrowRight',15)}</button>
@@ -434,8 +754,8 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
   }
 
   function connections() {
-    display(setup,'Website connections',`
-      <p>Reuse one connection across multiple websites. These permissions are separate from virtual machine monitoring.</p>
+    display(setup,'Connections',`
+      <p>Connect each AWS account once for website costs, Cognito users or EC2 monitoring. Choose the permissions you need.</p>
       <div class="site-provider-buttons">${providers.map(kind=>`
         <button id="site-link-${kind}" data-provider="${kind}" class="btn light small">${icon('Plus',16)} ${labels[kind]}</button>`).join('')}</div>
       <div id="site-link-list"></div><div class="site-actions">${close}</div>`);
@@ -447,11 +767,16 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
       row.className='site-link';
       row.dataset.id=link.id;
       const usage=sites.filter(s=>s.directory?.linkId===link.id || s.costs.some(c=>c.linkId===link.id)).length;
+      const vms=link.vmCount || 0;
       const permissions=link.kind==='aws'
-        ? [link.cognito?'Cognito':'',link.billing?'Costs':''].filter(Boolean).join(' + ') : 'Costs';
-      row.innerHTML=`<div><strong>${text(link.name)}</strong><small>${labels[link.kind]} · ${permissions} · ${link.pending?'Setup pending':usage+' '+(usage===1?'website':'websites')}</small></div>
-        <button class="ws-link site-link-manage">${link.pending?'Finish setup':'Manage'}</button>
-        <button class="ws-link ws-remove site-link-remove" ${usage?'disabled title="Unassign this connection from all websites first"':''}>Remove</button>`;
+        ? [link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean).join(' + ') : 'Costs';
+      const status=link.pending?'Setup pending':(link.kind==='aws'?'Connected · ':'')+usage+' '+(usage===1?'website':'websites')+
+        (vms?' · '+vms+' EC2 '+(vms===1?'monitor':'monitors'):'')+(link.replacement?' · Changes pending':'');
+      row.innerHTML=`<div><strong>${text(link.name)}</strong>
+        <small>${labels[link.kind]}${link.kind==='aws'?' '+text(link.account):''} · ${permissions}</small>
+        <small>${text(status)}</small></div>
+        <button class="ws-link site-link-manage">${link.pending || link.replacement?'Finish setup':'Manage'}</button>
+        <button class="ws-link ws-remove site-link-remove" ${usage || vms?'disabled title="Unassign all websites and remove connected EC2 monitors first"':''}>Remove</button>`;
       row.querySelector('.site-link-manage').onclick=()=>linkForm(link.kind,link);
       row.querySelector('.site-link-remove').onclick=()=>{
         display(setup,'Remove connection?',`
@@ -471,29 +796,21 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
     }
   }
 
-  function awsSetup(link) {
-    if (!link) return `
-      ${input('account','AWS account ID','','required inputmode="numeric" pattern="[0-9]{12}" maxlength="12"')}
-      <p>Choose the read-only permissions this connection needs.</p>
-      <label class="site-choice"><input type="checkbox" name="cognito"> Cognito user directory</label>
-      <small>The role can list pools and users across this account. Each user request uses a session restricted to the website’s selected pool.</small>
-      <label class="site-choice"><input type="checkbox" name="billing"> Cost Explorer</label>
-      <small>The role can read cost and usage data. Website queries filter by account and activated cost allocation tag. AWS may charge for each query.</small>`;
-    return `
-      <div class="site-tip"><div>Account ${text(link.account)} · ${[link.cognito?'Cognito':'',link.billing?'Cost Explorer':''].filter(Boolean).join(' + ')}
-        <small>Role ARN</small><code>${text(link.roleArn)}</code>
-        <small>External ID</small><code>${text(link.externalId)}</code></div></div>
-      <p>Download and review the template. In the target account, create a stack in
-        <a href="https://console.aws.amazon.com/cloudformation/home" target="_blank" rel="noopener noreferrer">AWS CloudFormation</a>.
-        Upload the template and acknowledge the named IAM role. Once the stack is ready, connect the account here.</p>
-      <button class="btn light small" id="site-link-download" type="button">${icon('Download',16)} Download template</button>
-      <small>One role can serve all your websites. To change its account or permissions, create another connection.</small>`;
-  }
-
   function linkForm(kind,link=null) {
+    if (kind==='aws') {
+      const resume=updated=>{
+        if (stopped || !updated) return;
+        links=[updated,...links.filter(l=>l.id!==updated.id)];
+        if (setup.open) connections();
+        else if (dialog.open) syncLinks();
+        changed();
+      };
+      window.setupAwsAccount({root,api,link,links,onDone:resume,onCancel:resume});
+      return;
+    }
     const fixed='required '+(link?'readonly':'');
     const uuid=' maxlength="36" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"';
-    const body=kind==='aws' ? awsSetup(link) : kind==='azure' ? `
+    const body=kind==='azure' ? `
       <p>Register a dedicated app in Microsoft Entra. Grant it <strong>Cost Management Reader</strong> on each resource group you want to monitor. Keep access scoped to those groups.</p>
       ${input('tenantId','Directory (tenant) ID',link?.tenantId,fixed+uuid)}
       ${input('subscriptionId','Subscription ID',link?.subscriptionId,fixed+uuid)}
@@ -512,28 +829,15 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
       ${body}
       <div class="site-actions">
         <button type="button" id="site-link-back" class="ws-link">Back</button>
-        <button id="site-link-save" class="btn purple small">${kind==='aws' && !link?'Prepare role':link && !link.pending?'Save and verify':'Connect account'}</button>
+        <button id="site-link-save" class="btn purple small">${link?'Save and verify':'Connect account'}</button>
       </div></form>`);
     $('#site-link-back').onclick=connections;
-    if (kind==='aws' && link) $('#site-link-download').onclick=()=>{
-      const url=URL.createObjectURL(new Blob([JSON.stringify(link.template,null,2)],{type:'application/json'}));
-      const a=document.createElement('a');
-      a.href=url;
-      a.download='OfficeAndCloud-Websites.json';
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
-    };
     const form=$('#site-link-form');
     form.onsubmit=event=>{
       event.preventDefault();
       run(setup,async()=>{
         const request=link ? {id:link.id} : {kind,name:read(form,'name')};
-        if (kind==='aws' && !link) {
-          request.account=read(form,'account');
-          request.billing=field(form,'billing').checked;
-          request.cognito=field(form,'cognito').checked;
-          if (!request.billing && !request.cognito) throw new Error('Choose Cognito, Cost Explorer or both.');
-        } else if (kind==='azure') {
+        if (kind==='azure') {
           for (const key of ['tenantId','subscriptionId','clientId']) request[key]=read(form,key);
           const secret=read(form,'secret');
           field(form,'secret').value='';
@@ -555,12 +859,11 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
           }
         }
         if (stopped) return;
-        const result=await call(kind==='aws' && !link?'prepare':'connect',request);
+        const result=await call('connect',request);
         if (stopped) return;
         const updated=result.link;
         links=[updated,...links.filter(l=>l.id!==updated.id)];
-        if (updated.pending) linkForm(kind,updated);
-        else connections();
+        connections();
         changed();
       });
     };

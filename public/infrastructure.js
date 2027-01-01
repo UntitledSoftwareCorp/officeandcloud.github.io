@@ -1,6 +1,6 @@
 'use strict';
 
-window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}) {
+window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,accountsOnly=false}) {
   const names={aws:'AWS',azure:'Azure',gcp:'Google Cloud'};
   if(!Object.hasOwn(names,provider)||root.querySelector('#infra-dialog'))return;
   const aws=provider==='aws',azure=provider==='azure';
@@ -9,16 +9,31 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
   const dialog=document.createElement('dialog');
   dialog.id='infra-dialog';
   dialog.setAttribute('aria-labelledby','infra-heading');
-  const guide=aws?`
-    <div id="infra-aws-fields">
-      <p>Prepare a read-only role for one AWS account and region. You’ll create it in your own AWS console. No access keys are required.</p>
-      <div class="ia-grid">
-        <label>AWS account ID<input name="account" pattern="[0-9]{12}" inputmode="numeric" required maxlength="12" placeholder="12 digits"></label>
-        <label>EC2 region<select name="region"></select></label>
+  const accountPicker=aws?`
+    <section id="infra-aws-fields" class="ia-data" hidden>
+      <div id="infra-picker">
+        <label>AWS connection<select name="linkId"></select></label>
+        <p id="infra-scopes"></p>
+        <div class="ia-actions">
+          <button type="button" class="ws-link" id="infra-manage">Manage permissions</button>
+          <button type="button" class="ws-link" id="infra-new" ${editing?'hidden':''}>Connect another account</button>
+          <button type="button" class="ws-link ws-remove" id="infra-unlink" hidden>Remove</button>
+        </div>
       </div>
-    </div>
+      <div id="infra-disconnect" hidden>
+        <strong>Remove this AWS connection?</strong>
+        <p id="infra-unlink-name"></p>
+        <p>Delete its role stack in AWS to revoke access. Earlier reports keep their recorded readings.</p>
+        <div class="ia-actions">
+          <button type="button" class="btn light small" id="infra-keep">Cancel</button>
+          <button type="button" class="btn small ws-danger" id="infra-confirm">Remove connection</button>
+        </div>
+      </div>
+    </section>`:'';
+  const guide=aws?`
+    <label id="infra-region">EC2 region<select name="region"></select></label>
     <section class="ia-data" id="infra-trust" hidden>
-      <strong>Read-only EC2 role</strong>
+      <strong>Dedicated EC2 role</strong>
       <p id="infra-aws-summary"></p>
       <ol>
         <li>Download and review the template. It grants only <code>ec2:DescribeInstanceStatus</code> in the selected region to a role protected by a unique external ID.</li>
@@ -53,25 +68,27 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
     <label>Service account JSON key<input name="keyFile" type="file" accept=".json,application/json" ${editing?'':'required'}></label>
     <small id="infra-service"></small>`;
   const description=aws?'EC2 instance states and impaired status checks':azure?'VM power states and reported provisioning or health failures':'Compute Engine VM states, including repairs';
+  const title=accountsOnly?'AWS connections':aws?(editing?'Manage EC2 monitor':'Monitor EC2'):(editing?'Manage ':'Connect ')+platform;
   dialog.innerHTML=`
-    <h2 id="infra-heading">${editing?'Manage':'Connect'} ${platform}</h2>
-    <p>Check ${description} every 15 minutes. Only aggregate counts appear in your workspace and reports.</p>
+    <h2 id="infra-heading" tabindex="-1">${title}</h2>
+    <p>${accountsOnly?'Use one read-only connection per AWS account across websites and EC2 monitors.':'Check '+description+' every 15 minutes. Only aggregate counts appear in your workspace and reports.'}</p>
     <form autocomplete="off">
-      <div class="ia-grid" ${editing?'hidden':''}>
-        <label>Monitor name<input name="titleField" maxlength="80"></label>
-        <label>Client (optional)<input name="clientField" maxlength="80" placeholder="Company name"></label>
-      </div>
-      <section id="infra-settings">
+      ${accountPicker}
+      <section id="infra-settings" ${aws?'hidden':''}>
+        <div class="ia-grid" ${editing?'hidden':''}>
+          <label>Monitor name<input name="titleField" maxlength="80"></label>
+          <label>Client (optional)<input name="clientField" maxlength="80" placeholder="Company name"></label>
+        </div>
         ${guide}
         <label><input type="checkbox" name="alertOnStopped">Alert when any VM is stopped</label>
         <small>Unhealthy machines and missed checks always raise alerts. Leave this off for machines you intentionally stop.</small>
-        <small>${aws?'Removing the monitor disconnects it. Delete the role stack in AWS to retire its trust.':'AWS KMS encrypts the saved credential. Removing the monitor deletes its connection. Revoke the credential in the provider account too.'}</small>
+        <small id="infra-access-note">${aws?'Each monitor checks one region. Removing it leaves your shared AWS connection in place.':'AWS KMS encrypts the saved credential. Removing the monitor deletes its connection. Revoke the credential in the provider account too.'}</small>
       </section>
       <p class="ia-message" role="status" aria-live="polite"></p>
       <div class="ia-bottom">
-        <button type="button" class="btn light small" id="infra-close">Cancel</button>
+        <button type="button" class="btn light small" id="infra-close">${accountsOnly?'Close':'Cancel'}</button>
         <button type="button" class="btn light small" id="infra-sync" hidden>Check now</button>
-        <button type="submit" class="btn purple small" id="infra-save">${aws?'Prepare role':'Connect account'}</button>
+        <button type="submit" class="btn purple small" id="infra-save" ${aws?'hidden':''}>${aws?'Add monitor':'Connect account'}</button>
       </div>
     </form>`;
   root.append(dialog);
@@ -80,17 +97,14 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
   const warning=$('[role=status]');
   let busy=false,draft=null,details=null;
   fields.clientField.value=client||'';
-  fields.titleField.value=monitor?.name||({aws:'AWS EC2',azure:'Azure VMs',gcp:'Google Compute Engine'})[provider];
-  if(aws){
-    const regions='us-east-1 us-east-2 us-west-1 us-west-2 af-south-1 ap-east-1 ap-east-2 ap-south-1 ap-south-2 ap-southeast-1 ap-southeast-2 ap-southeast-3 ap-southeast-4 ap-southeast-5 ap-southeast-6 ap-southeast-7 ap-northeast-1 ap-northeast-2 ap-northeast-3 ca-central-1 ca-west-1 eu-central-1 eu-central-2 eu-west-1 eu-west-2 eu-west-3 eu-north-1 eu-south-1 eu-south-2 il-central-1 me-south-1 me-central-1 mx-central-1 sa-east-1';
-    for(const region of regions.split(' ').sort()) fields.region.add(new Option(region,region));
-    fields.region.value='ca-central-1';
-  }else if(azure){
+  fields.titleField.value=monitor?.name||({aws:'',azure:'Azure VMs',gcp:'Google Compute Engine'})[provider];
+  if(azure){
     for(const k of ['tenantId','clientId','subscriptionId'])fields[k].pattern='[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
-  }else fields.projectId.pattern='[a-z][a-z0-9\\-]{4,28}[a-z0-9]';
+  }else if(!aws)fields.projectId.pattern='[a-z][a-z0-9\\-]{4,28}[a-z0-9]';
   function pending(value){
     busy=value;
     for(const field of form.querySelectorAll('button,input,select'))field.disabled=value;
+    if(aws&&editing)fields.linkId.disabled=fields.region.disabled=true;
   }
   function message(text,error=false){
     warning.textContent=text;
@@ -120,9 +134,10 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
     sync.hidden=!data.connected;
     close.textContent=data.pending?'Finish later':'Close';
     if(aws){
-      $('#infra-aws-fields').hidden=true;
-      fields.account.value=data.account;
-      fields.region.value=data.region;
+      // Existing dedicated roles keep their original trust and region.
+      $('#infra-settings').hidden=save.hidden=false;
+      $('#infra-region').hidden=true;
+      $('#infra-access-note').textContent='Only this monitor uses its role. After removal, delete the dedicated stack in AWS to revoke access.';
       $('#infra-trust').hidden=false;
       $('#infra-aws-summary').textContent='Account '+data.account+' · '+data.region;
       $('#infra-role').textContent=data.roleArn;
@@ -156,30 +171,146 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
     }
     finish();
   }
+  // One connection can be used by several websites and regional monitors.
+  // Only create the monitor after AWS approval, on explicit submission.
+  const sites=(action,data={})=>api('/v1/sites',{action,...data});
+  function awsAccounts(vm) {
+    const picker=$('#infra-picker'),remove=$('#infra-disconnect'),manage=$('#infra-manage');
+    const newLink=$('#infra-new'),unlink=$('#infra-unlink'),scopes=$('#infra-scopes');
+    let links=[],websites=[];
+    const current=()=>links.find(link=>link.id===fields.linkId.value);
+    const ready=link=>!link?.pending&&link?.regions?.length;
+    fields.region.onchange=()=>{fields.titleField.placeholder='AWS EC2 · '+fields.region.value;};
+    if(vm){
+      fields.alertOnStopped.checked=vm.alertOnStopped;
+      save.textContent='Save and check';
+      close.textContent='Close';
+    }
+    function show() {
+      const link=current(), canMonitor=!accountsOnly&&ready(link);
+      message('');
+      picker.hidden=false;
+      remove.hidden=true;
+      fields.linkId.parentElement.hidden=manage.hidden=!link;
+      newLink.textContent=link?'Connect another account':'Connect AWS';
+      save.hidden=$('#infra-settings').hidden=!canMonitor;
+      sync.hidden=!vm||!canMonitor;
+      unlink.hidden=true;
+      if(!link){
+        scopes.textContent='Connect an AWS account to start monitoring.';
+        return;
+      }
+      const usedBy=websites.filter(s=>s.directory?.linkId===link.id||s.costs.some(c=>c.linkId===link.id)).length;
+      const count=link.vmCount||0;
+      const options=[link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean);
+      const status=link.pending?'Setup pending':link.replacement?'Permission change pending':'Connected';
+      scopes.textContent=status+' · '+options.join(', ');
+      if(accountsOnly){
+        unlink.hidden=!!(usedBy||count);
+        scopes.textContent+=' · '+usedBy+' website'+(usedBy===1?'':'s')+' · '+count+' VM monitor'+(count===1?'':'s');
+      }else if(!link.pending&&!canMonitor){
+        scopes.textContent+=' · Enable EC2 access to monitor virtual machines.';
+      }
+      manage.textContent=link.pending?'Finish setup':link.replacement?'Resume permission change':
+        !accountsOnly&&!canMonitor?'Enable EC2':'Manage permissions';
+      if(!canMonitor)return;
+      const preferred=vm?.region||fields.region.value||'ca-central-1';
+      fields.region.replaceChildren(...link.regions.map(r=>new Option(r,r)));
+      if(link.regions.includes(preferred))fields.region.value=preferred;
+      fields.region.onchange();
+    }
+    function wizard(link) {
+      window.setupAwsAccount({root,api,links,link,forVm:!accountsOnly,
+        onDone:connected=>load(connected.id),onCancel:saved=>load(saved?.id||fields.linkId.value)});
+    }
+    async function load(id,first=false) {
+      if(!dialog.isConnected)return;
+      pending(true);
+      message('Loading AWS connections…');
+      try{
+        const result=await sites('list');
+        if(!dialog.isConnected)return;
+        websites=result.sites;
+        links=result.links.filter(l=>l.kind==='aws');
+        if(vm&&!links.some(l=>l.id===vm.linkId&&ready(l)&&l.regions.includes(vm.region)))
+          throw new Error('This monitor’s AWS connection or region is unavailable.');
+        fields.linkId.replaceChildren(...links.map(l=>new Option(l.name+' · '+l.account+(l.pending?' (pending)':''),l.id)));
+        const selected=links.find(l=>l.id===(vm?.linkId||id))||links.find(ready)||links[0];
+        if(selected)fields.linkId.value=selected.id;
+        $('#infra-aws-fields').hidden=false;
+        pending(false);
+        show();
+        if(first&&!selected&&!accountsOnly)wizard();
+      }catch(e){
+        message(e.message||'Could not load AWS connections. Close and try again.',true);
+        busy=false;
+        close.disabled=false;
+      }
+    }
+    fields.linkId.onchange=show;
+    newLink.onclick=()=>wizard();
+    manage.onclick=()=>wizard(current());
+    unlink.onclick=()=>{
+      const link=current();
+      $('#infra-unlink-name').textContent=link.name+' · '+link.account;
+      picker.hidden=true;
+      remove.hidden=false;
+      $('#infra-keep').focus();
+    };
+    $('#infra-keep').onclick=()=>{show();unlink.focus();};
+    $('#infra-confirm').onclick=async()=>{
+      pending(true);
+      try{
+        await sites('unlink',{id:current().id});
+        await load();
+      }catch(e){pending(false);message(e.message,true);}
+    };
+    return load(vm?.linkId,true);
+  }
+  async function initial() {
+    pending(true);
+    try{
+      if(aws){
+        const vm=editing?(await sites('vmInfo',{id:monitor.id})).vm:null;
+        if(!editing||vm)return await awsAccounts(vm);
+      }
+      const data=await api('/v1/cloud',{action:'info',id:monitor.id});
+      pending(false);populate(data);
+    }catch{
+      message('Could not load connection settings. Close and try again.',true);
+      busy=false;close.disabled=false;
+    }
+  }
   dialog.oncancel=e=>{e.preventDefault();discard();};
   close.onclick=discard;
   dialog.showModal();
-  if(editing){
-    pending(true);
-    api('/v1/cloud',{action:'info',id:monitor.id}).then(data=>{
-      pending(false);populate(data);
-    }).catch(()=>{message('Could not load connection settings. Close and try again.',true);busy=false;close.disabled=false;});
-  }
+  if(aws||editing)initial();
   sync.onclick=async()=>{
     if(busy)return;
     pending(true);message('Checking virtual machines…');
-    try{await api('/v1/cloud',{action:'sync',id:monitor.id});finish();}
+    try{
+      if(aws&&!details)await sites('vmSync',{id:monitor.id});
+      else await api('/v1/cloud',{action:'sync',id:monitor.id});
+      finish();
+    }
     catch(e){pending(false);message(e.message,true);refresh();}
   };
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(busy)return;
-    const config={action:aws&&!details?'prepare':'connect',alertOnStopped:fields.alertOnStopped.checked};
+    if(busy||save.hidden||save.disabled)return;
+    const config={action:'connect',alertOnStopped:fields.alertOnStopped.checked};
     pending(true);
     try{
-      if(aws){
-        config.account=fields.account.value;
-        config.region=fields.region.value;
+      if(aws&&!details){
+        message('Checking EC2 access and collecting VM status…');
+        await sites('vmSave',{id:monitor?.id,linkId:fields.linkId.value,region:fields.region.value,
+          name:fields.titleField.value.trim()||fields.titleField.placeholder,
+          client:fields.clientField.value.trim(),alertOnStopped:config.alertOnStopped});
+        finish();
+        return;
+      }else if(aws){
+        config.account=details.account;
+        config.region=details.region;
       }else if(azure){
         for(const k of ['tenantId','subscriptionId','clientId','secret'])config[k]=fields[k].value.trim();
         if(details && config.clientId.toLowerCase()!==details.clientId && !config.secret)throw new Error('Enter the secret for the new application.');
@@ -199,18 +330,15 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider}
       }
       clearSecret();
       if(!dialog.isConnected)return;
-      message(config.action==='prepare'?'Preparing your role template…':'Checking read access and collecting VM status…');
+      message('Checking read access and collecting VM status…');
       if(!editing&&!draft){
         draft=await api('/v1/monitors',{kind:provider,intervalMinutes:45,
           name:fields.titleField.value.trim()||platform,client:fields.clientField.value.trim()});
         fields.titleField.readOnly=fields.clientField.readOnly=true;
       }
       const id=monitor?.id||draft.monitor.id;
-      const data=await api('/v1/cloud',{...config,id,token:draft?.token});
-      if(data.pending){
-        draft.token=null;
-        pending(false);populate(data);dialog.scrollTop=0;
-      }else finish();
+      await api('/v1/cloud',{...config,id,token:draft?.token});
+      finish();
     }catch(e){
       pending(false);message(e.message||'Could not connect. Check the details and try again.',true);
     }finally{
