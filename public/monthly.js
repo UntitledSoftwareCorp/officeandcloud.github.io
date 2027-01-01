@@ -21,8 +21,9 @@
     return +value.toFixed(2) + '%';
   };
   const clientLabel = client => client === null ? 'All clients' : client || 'No client';
-  const familyLabel = {uptime:'Uptime', backup:'Backups', m365:'Microsoft 365'};
-  const kindLabel = {network:'Network', website:'Website', server:'Server', job:'Job', backup:'Backup', m365:'Microsoft 365'};
+  const providers = {m365:'Microsoft 365', google:'Google Workspace'};
+  const familyLabel = {uptime:'Uptime', backup:'Backups', ...providers};
+  const kindLabel = {network:'Network', website:'Website', server:'Server', job:'Job', backup:'Backup', ...providers};
   const company = 'Office & Cloud';
   // Use only text nodes for user, directory and service data, on screen and in print.
   function add(parent, tag, cls, value) {
@@ -43,15 +44,17 @@
     }
     const {successes, failures} = data.backups;
     const jobs = successes + failures;
-    const cloud = data.monitors.filter(m => m.kind === 'm365');
-    const observed = cloud.reduce((sum, m) => sum + m.knownMinutes, 0);
-    const down = cloud.reduce((sum, m) => sum + m.downMinutes, 0);
     stat('Overall uptime', percent(data.availability), data.knownMinutes
       ? duration(data.downMinutes) + ' down across all monitors' : 'No measured time');
     stat('Backup success', jobs ? percent(100 * successes / jobs) : '—', jobs
       ? count(successes) + ' passed · ' + count(failures) + ' failed' : 'No backup results');
-    stat('Microsoft 365 health', observed ? percent(100 * (1 - down / observed)) : '—',
-      observed ? duration(observed) + ' monitored' : 'No measured time');
+    for (const [kind,label] of Object.entries(providers)) {
+      const cloud = data.monitors.filter(m => m.kind === kind);
+      const observed = cloud.reduce((sum, m) => sum + m.knownMinutes, 0);
+      const down = cloud.reduce((sum, m) => sum + m.downMinutes, 0);
+      stat(label, observed ? percent(100 * (1 - down / observed)) : '—',
+        observed ? duration(observed) + ' monitored' : 'No measured time');
+    }
   }
 
   function history(parent, data, month) {
@@ -125,11 +128,14 @@
     }
   }
 
-  function cloudDetails(parent, tenants) {
+  function cloudDetails(parent, kind, tenants) {
     if (!tenants.length) return;
-    add(add(parent, 'div', 'section'), 'h3', '', 'Microsoft 365 snapshots');
+    const google = kind === 'google';
+    add(add(parent, 'div', 'section'), 'h3', '', providers[kind] + ' snapshots');
+    if (google) add(parent, 'p', 'sub', 'Service status is provider-wide. User and storage figures appear when an administrator connects usage reports.');
     for (const tenant of tenants) {
       const item = add(parent, 'div', 'snapshot');
+      item.dataset.kind = kind;
       add(item, 'strong', '', tenant.name + ' · ' + clientLabel(tenant.client));
       const cloud = tenant.cloud;
       if (!cloud || cloud.error) {
@@ -139,10 +145,21 @@
       const details = Object.entries(cloud.services || {}).map(([name, status]) => name + ' ' + status);
       add(item, 'p', '', details.join(' · ') || 'No service details available.');
       const extra = [];
-      if (Number.isFinite(cloud.licensesUsed) && Number.isFinite(cloud.licensesTotal)) {
-        extra.push(count(cloud.licensesUsed) + ' of ' + count(cloud.licensesTotal) + ' licences used');
+      if (google) {
+        for (const [field, label] of [['users','users'],['activeUsers','signed in over the past 30 days'],['suspendedUsers','suspended']]) {
+          if (Number.isFinite(cloud[field])) extra.push(count(cloud[field]) + ' ' + label);
+        }
+        if (Number.isFinite(cloud.storageUsedMB)) {
+          extra.push(count(cloud.storageUsedMB) + ' MB used');
+        }
+        if (cloud.storageTotalMB > 0) extra.push('Configured limit ' + count(cloud.storageTotalMB) + ' MB');
+        if (cloud.usageDate) extra.push('Usage on ' + cloud.usageDate);
+      } else {
+        if (Number.isFinite(cloud.licensesUsed) && Number.isFinite(cloud.licensesTotal)) {
+          extra.push(count(cloud.licensesUsed) + ' of ' + count(cloud.licensesTotal) + ' licences used');
+        }
+        if (Number.isFinite(cloud.maxMailboxPercent)) extra.push('Highest mailbox usage ' + percent(cloud.maxMailboxPercent));
       }
-      if (Number.isFinite(cloud.maxMailboxPercent)) extra.push('Highest mailbox usage ' + percent(cloud.maxMailboxPercent));
       if (cloud.observedAt || tenant.lastSeen) extra.push('Observed ' + stamp(cloud.observedAt || tenant.lastSeen));
       if (extra.length) add(item, 'p', 'sub', extra.join(' · '));
     }
@@ -187,10 +204,13 @@
     add(paper, 'p', 'sub', start + 'Uptime uses ' + duration(data.knownMinutes) + ' of recorded monitor time, summed across monitors. Unobserved time is excluded. Backup success counts reported results.');
     history(paper, data, month);
     incidents(paper, data.incidents, data.monitors);
-    cloudDetails(paper, data.cloud);
+    for (const kind of Object.keys(providers)) {
+      // Earlier Microsoft-only reports did not include a provider key.
+      cloudDetails(paper, kind, data.cloud.filter(tenant => (tenant.kind ?? 'm365') === kind));
+    }
     monitorDetails(paper, data.monitors);
     add(paper, 'p', 'foot', 'All times are UTC. Incident outcomes reflect the end of the reporting period.'
-      + (data.monitors.some(m => m.kind === 'm365') ? ' Microsoft 365 health includes tenant warnings and missed or failed data collection.' : ''));
+      + (data.monitors.some(m => Object.hasOwn(providers, m.kind)) ? ' Cloud percentages measure monitor health, including service issues, capacity warnings and missed or failed data collection.' : ''));
     return mark;
   }
 

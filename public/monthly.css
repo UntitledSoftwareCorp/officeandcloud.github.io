@@ -26,10 +26,10 @@
 .month-for {font-size:16px;margin-bottom:3px}
 .month-sub,.month-foot {color:var(--muted);font-size:13px;font-weight:440;letter-spacing:-.006em}
 .month-stats {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-block:18px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-block:18px;
   margin:24px 0 12px;border-radius:12px;background:#f5f4ff;border:1px solid #ece9fe;
 }
-.month-stats>div {padding:0 clamp(12px,2vw,24px)}
+.month-stats>div {padding:0 clamp(10px,1.4vw,18px)}
 .month-stats>div+div {border-left:1px solid #dedbf6}
 .month-stats dt {font-size:13px;font-weight:585;color:#404967}
 .month-stats dd:first-of-type {font-weight:690;font-size:clamp(24px,3.35vw,33px);line-height:1.23;letter-spacing:-.05em;margin:4px 0}
@@ -40,7 +40,7 @@
 .month-key {gap:15px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .month-key span {gap:5px}
 .month-key i {width:10px;height:10px;border-radius:3px}
-.month-history-row {display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:9px;margin-bottom:7px;font-size:13px;font-weight:555}
+.month-history-row {display:grid;grid-template-columns:138px minmax(0,1fr);align-items:center;gap:9px;margin-bottom:7px;font-size:13px;font-weight:555}
 .month-strip {gap:clamp(2px,.3vw,5px)}
 .month-strip i,.month-strip span {flex:1 1 0%;min-width:0}
 .month-strip i {height:21px;border-radius:3px}
@@ -59,6 +59,7 @@
 .month-outcome,.month-coverage li>div:last-child {text-align:right}
 .month-coverage li {grid-template-columns:1fr 1fr}
 .month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:3px}
+.month-sub+.month-snapshot {margin-top:10px}
 .month-foot {border-top:1px solid var(--line);margin-top:15px;padding-top:14px;font-size:12px}
 .month-blank {margin-top:28px;padding:32px;background:#f7f8fd;text-align:center;border-radius:12px}
 .month-blank p {max-width:440px;margin:8px auto 0}
@@ -121,7 +122,7 @@
   .month-stats {margin:14px 0 7px;padding-block:11px;break-inside:avoid}
   .month-stats>div {padding:0 12px}
   .month-stats dd:first-of-type {font-size:18pt}
-  .month-history-row {margin-bottom:4px;grid-template-columns:100px minmax(0,1fr)}
+  .month-history-row {margin-bottom:4px;grid-template-columns:119px minmax(0,1fr)}
   .month-strip i {height:14px}
   .month-log li,.month-coverage li,.month-snapshot {padding:5px 0}
   .month-snapshot p,.month-log .month-sub,.month-coverage p {margin-top:1px}

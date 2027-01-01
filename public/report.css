@@ -36,13 +36,13 @@
 .mr-for strong, .mr-events strong { font-weight: 620; color: #141933 }
 .mr-metrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0,1fr));
   margin-top: 20px;
   padding: 17px 0;
   border-radius: 12px;
   background: #f5f4ff;
 }
-.mr-metrics div { padding: 0 10%; display: flex; flex-direction: column; justify-content: space-between }
+.mr-metrics div { padding: 0 8%; display: flex; flex-direction: column; justify-content: space-between }
 .mr-metrics div + div { border-left: 1px solid #dcd9f3 }
 .mr-metrics dt { font-size: 12px; font-weight: 520; color: #494c70 }
 .mr-metrics dd { margin: 3px 0 0; font-size: clamp(17px, 4.3cqi, 28px); line-height: 1.2; letter-spacing: -.045em; font-weight: 675 }
@@ -55,7 +55,7 @@
 .mr-issue { background: #f69b2e }
 .mr-series {
   display: grid;
-  grid-template-columns: 98px 1fr;
+  grid-template-columns: 128px 1fr;
   align-items: center;
   margin-top: 7px;
   font-size: 12px;
@@ -83,7 +83,7 @@
   .mr-metrics div { flex-direction: row; align-items: center; padding: 9px 0; gap: 5px; grid-column: 1 / -1 }
   .mr-metrics div + div { border: 0; border-top: 1px solid #dcd9f3 }
   .mr-metrics dd { margin: 0 }
-  .mr-series { grid-template-columns: 84px 1fr; font-size: 11px }
+  .mr-series { grid-template-columns: 86px 1fr; font-size: 11px }
   .mr-days i { height: 14px; border-radius: 2px }
   .mr-events li { grid-template-columns: 54px 1fr }
   .mr-heading { margin-top: 21px }
@@ -91,9 +91,10 @@
 }
 @media print {
   .mr-page {
-    padding: 6mm;
-    break-inside: avoid;
+    padding: 2mm 4mm;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  .mr-heading { margin-top: 16px }
+  .mr-events li { padding-block: 7px }
 }

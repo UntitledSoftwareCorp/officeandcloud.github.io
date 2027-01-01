@@ -8,7 +8,7 @@
   const provider = 'https://officeandcloud-2d03d6c0.auth.ca-central-1.amazoncognito.com';
   const clientId = '1khjb3rabi8h6p69bgpp6jsa71';
   const endpoint = 'https://7ecsda3z7i.execute-api.ca-central-1.amazonaws.com';
-  const microsoft = 'https://2a50382bb4.execute-api.ca-central-1.amazonaws.com';
+  const connectors = 'https://2a50382bb4.execute-api.ca-central-1.amazonaws.com';
   const page = new URL(location.href);
   history.replaceState(null, '', '/');
   const access = document.getElementById('access');
@@ -93,8 +93,8 @@
   async function api(path, body) {
     if (!session || !/^\/v1\/[a-z]+$/.test(path)) throw new Error('Please log in again.');
     if (session.expires < Date.now()+60000) await refresh();
-    const isConnector = path === '/v1/microsoft';
-    const response = await fetch((isConnector ? microsoft : endpoint) + path, {
+    const isConnector = path === '/v1/microsoft' || path === '/v1/google';
+    const response = await fetch((isConnector ? connectors : endpoint) + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers:{Authorization:'Bearer '+session.access,...(body === undefined ? {} : {'Content-Type':'application/json'})},
       body:JSON.stringify(body), credentials:'omit', cache:'no-store', redirect:'error',

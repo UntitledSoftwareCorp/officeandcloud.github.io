@@ -20,7 +20,7 @@
 .ws-link:hover {text-decoration:underline;text-underline-offset:3px}
 #workspace button:disabled {opacity:.55;cursor:default;transform:none;text-decoration:none}
 #ws-logout {padding-left:16px;border-left:1px solid var(--line)}
-.ws-shell {display:grid;grid-template-columns:192px minmax(0,1fr);gap:clamp(22px,2.7vw,44px);padding-block:38px 64px}
+.ws-shell {display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(22px,2.7vw,44px);padding-block:38px 64px}
 .ws-content {min-width:0}
 #ws-nav {position:sticky;top:24px;align-self:start;display:grid;gap:6px;background:#ffffffb3;padding:10px;border:1px solid var(--line);border-radius:16px}
 #ws-nav button {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:540;min-height:46px;color:#465373;white-space:nowrap;padding:8px 12px;border-radius:10px}
@@ -138,32 +138,55 @@
 .ws-members li {padding:12px 0}
 .ws-members li:last-child {border-bottom:1px solid var(--line)}
 
-/* Microsoft 365 readings */
-#ws-cloud {display:grid;gap:18px}
+/* Cloud service readings */
+#ws-cloud,#ws-google {display:grid;gap:18px}
 .ws-cloud-summary {display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;color:var(--muted)}
 .ws-cloud-summary strong {color:var(--ink);font-weight:630}
 .ws-tenant {overflow-wrap:anywhere}
 .ws-tenant p,.ws-tenant .ws-tools>span:not(.status) {color:var(--muted);font-size:13px}
 .ws-tenant .ws-cloud-summary {padding:16px 24px;border-bottom:1px solid var(--line)}
-.ws-tenant .ws-high {color:#a91e35}
+.ws-tenant .ws-high,.ws-cloud-summary .ws-high {color:#a91e35}
 .ws-tenant .ws-tools:last-child {padding-block:10px;justify-content:flex-start}
 .ws-tenant .ws-manage {margin-left:auto}
 .ws-services {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#f7f8fc;gap:12px;padding:20px 24px}
 .ws-services>div {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:580}
 #workspace .ws-tenant .ws-error {margin:0 24px 16px}
+.ws-google-health p,.ws-google-health .ws-tools span {font-size:13px;color:var(--muted)}
+.ws-google-health p {padding:14px 24px}
+.ws-google-health .ws-services {grid-template-columns:repeat(5,minmax(0,1fr))}
+.ws-google-health .ws-services>div {display:grid;align-items:start;justify-items:start}
+.ws-google-health .status {text-align:left;line-height:1.25}
+.ws-google-health .status:before {flex:none}
+.ws-usage {display:grid;grid-template-columns:1fr 1.5fr 1.2fr 2fr;background:#f7f8fc;padding:20px 24px;gap:16px}
+.ws-usage dt {font-size:13px;color:var(--muted)}
+.ws-usage dd {font-weight:630;margin-top:5px}
+#ws-overview .ws-filters {grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#ws-overview .ws-filters button {padding:18px 15px}
+#ws-overview .ws-filters span {font-size:13px;gap:6px}
+@media (min-width:1091px) and (max-width:1260px) {
+  #ws-overview .ws-filters button {padding:16px 12px}
+  #ws-overview .ws-filters span {min-height:39px}
+  .ws-services .status {font-size:11px}
+}
 
 @media (max-width:1090px) {
   .ws-shell {display:block;padding-top:18px}
-  #ws-nav {position:static;grid-template-columns:repeat(6,auto);gap:4px;margin-bottom:28px;padding:6px}
+  #ws-nav {position:static;grid-template-columns:repeat(7,auto);gap:4px;margin-bottom:28px;padding:6px}
   #ws-nav button {justify-content:center;gap:6px;font-size:13px;padding:6px 8px}
   #ws-badge {margin-left:0}
 }
-@media (max-width:900px) {
+@media (max-width:960px) {
   .ws-overview-panels {grid-template-columns:1fr}
-  #ws-nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #ws-nav {grid-template-columns:repeat(12,minmax(0,1fr))}
+  #ws-nav button {grid-column:span 3}
+  #ws-nav button:nth-child(n+5) {grid-column:span 4}
+  #ws-overview .ws-filters {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #ws-overview .ws-filters button {grid-column:span 2}
+  #ws-overview .ws-filters button:nth-child(n+4) {grid-column:span 3}
   .ws-filters button[data-view] {padding:14px 12px}
   .ws-filters button[data-view] span {font-size:13px;gap:6px}
-  .ws-services {grid-template-columns:1fr 1fr}
+  .ws-services,.ws-google-health .ws-services,.ws-usage {grid-template-columns:1fr 1fr}
+  .ws-google-health .ws-services>div {display:flex}
   .ws-services>div {display:grid;justify-items:start}
 
   .ws-filters {gap:10px}
@@ -182,14 +205,19 @@
   .ws-wrap {width:92%}
   .ws-shell {padding-top:12px}
   #ws-nav {margin-bottom:20px}
-  #ws-nav button {font-size:12px;flex-direction:column;position:relative;padding:8px 2px;gap:4px}
+  #ws-nav button {white-space:normal;text-align:center;line-height:1.25;font-size:12px;flex-direction:column;position:relative;padding:8px 2px;gap:4px}
   #ws-badge {position:absolute;right:5px;top:4px}
   .ws-heading>div {flex-basis:100%}
   .ws-heading .ws-client {flex:1;max-width:100%}
-  .ws-heading:has(#ws-connect:not([hidden])) .ws-client {flex-basis:100%;margin-bottom:8px}
+  .ws-heading:has(:is(#ws-connect,#ws-google-connect):not([hidden])) .ws-client {flex-basis:100%;margin-bottom:8px}
   .ws-incident {padding:15px 16px;gap:10px}
   #ws-history {padding:0 16px 16px}
-  .ws-tenant .ws-cloud-summary,.ws-services {padding:16px}
+  .ws-tenant .ws-cloud-summary,.ws-services,.ws-usage,.ws-google-health p {padding:16px}
+  .ws-google-health .ws-services>div {display:grid}
+  #ws-overview .ws-filters {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #ws-overview .ws-filters button:nth-child(n+2) {grid-column:span 1;padding:14px 12px;gap:7px}
+  #ws-overview .ws-filters button:first-child {grid-column:span 2;flex-direction:row;align-items:center;gap:12px;padding:12px 15px}
+  #ws-overview .ws-filters button:first-child span {margin-right:auto}
   .ws-tenant .ws-manage {margin-left:0}
   .ws-tenant .ws-tools:last-child>span {flex-basis:100%}
   #workspace .ws-tenant .ws-error {margin:0 16px 12px}
@@ -219,7 +247,11 @@
 @media (max-width:430px) {
   #workspace h1 {font-size:26px}
   #workspace #ws-add {font-size:13px;padding:0 10px}
-  .ws-filters button[data-view] span {font-size:12px}
+  #ws-overview .ws-filters span {font-size:12px;min-height:30px}
+  #ws-overview .ws-filters button:first-child span {min-height:0}
+  #ws-overview .ws-filters button:first-child {gap:8px;padding-inline:12px}
+  #ws-nav button {font-size:11.5px}
+  #workspace #ws-google-connect {font-size:13px;padding-inline:12px}
   .ws-filters button[data-view] strong {font-size:23px}
   .ws-legend {gap:10px}
   .ws-legend span {font-size:11px}

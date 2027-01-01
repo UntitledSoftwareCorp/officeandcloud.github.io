@@ -14,13 +14,14 @@ const views = {
   alerts: ['Alerts', 'Bell', 'Smart alerts', 'Group related failures into one incident. See the likely cause and let your team know who’s on it.'],
   backups: ['Backups', 'DatabaseBackup', 'Backup monitoring', 'Catch failed and overdue jobs across providers. Check when each system last backed up successfully.'],
   cloud: ['Microsoft 365', 'Microsoft', 'Microsoft 365', 'Check Exchange, Teams and SharePoint alongside licence usage and mailbox capacity for each tenant.'],
+  google: ['Google Workspace', 'Cloud', 'Google Workspace', 'Follow service updates for Gmail, Drive, Calendar, Meet and Docs. Connect usage reports to review users and storage.'],
   reports: ['Reports', 'FileText', 'Monthly reports', 'Turn uptime, backup results and incident history into a branded report for your clients or leadership team.']
 };
 const list = Object.entries(views);
 $('#platform-menu').innerHTML = list.map(([id, v]) =>
   `<button data-open="${id}">${icon(v[1], 17)} ${v[2]}</button>`).join('') +
   '<a class="all-features" href="#platform">See all features '+icon('ArrowRight',16)+'</a>';
-$('#feature-list').innerHTML = list.map(([id, v]) =>
+$('#feature-list').innerHTML = list.filter(([id]) => id !== 'overview').map(([id, v]) =>
   `<button data-open="${id}" class="feature"><span class="feature-icon">${icon(v[1],23)}</span><span class="feature-name">${v[2]} ${icon('ArrowUpRight',18)}</span><span>${v[3]}</span></button>`).join('');
 
 const clients = ['All clients', 'Northstar Health', 'Summit Legal', 'Harbour Studio'];
@@ -29,6 +30,13 @@ const fleet = [
   { id: 2, monitors: [4, 8, 58, 10], backups: [10, 10], licences: [130, 150], storage: 72 },
   { id: 3, monitors: [3, 6, 56, 7], backups: [8, 12], licences: [74, 80], storage: 96 }
 ];
+// Fictional usage belongs only to this public preview. Provider status is shared across clients.
+const googleUsage = {
+  1: {users:168, active:158, suspended:3, used:1750, limit:2500},
+  2: {users:124, active:116, suspended:2, used:1840, limit:4000},
+  3: {users:85, active:76, suspended:1, used:870, limit:1500}
+};
+const googleServices = ['Gmail','Drive','Calendar','Meet','Docs'];
 const alerts = [
   { id: 1, title: 'Gateway offline', level: 'Critical', time: '2m ago', icon: 'WifiOff', color: 'red', view: 'monitors',
     source: 'Brisbane office · Gateway 01', count: 6, description: 'The primary internet link stopped responding. Five checks behind the gateway also failed. These checks share one incident.',
@@ -56,7 +64,7 @@ function render(keepFocus=false) {
       <img class="db-logo" src="assets/cloudcase-logo-for-light.svg" alt="Office &amp; Cloud" width="1371" height="264">
       <nav class="db-nav" aria-label="Dashboard sections">${list.map(([id, v]) =>
         `<button data-view="${id}" aria-label="${v[0]}" title="${v[0]}" ${id===current?'aria-current="page"':''}>
-         ${icon(v[1],17)}<span>${v[0]}</span>${id==='alerts'&&activeCount?'<b>'+activeCount+'</b>':''}</button>`).join('')}</nav>
+         ${icon(v[1],17)}<span>${id==='google'?'Google<span class="extended"> Workspace</span>':id==='cloud'?'<span class="extended">Microsoft </span>365':v[0]}</span>${id==='alerts'&&activeCount?'<b>'+activeCount+'</b>':''}</button>`).join('')}</nav>
       <div class="sample-note">${icon('Layers3',15)} Sample data</div>
     </aside>
     <div class="workspace">
@@ -81,7 +89,8 @@ const lines = [
   [8,10,9,14,12,13,18,17,16,22,19,21,20,24,26,23,25,29,28,31],
   [10,12,11,18,13,14,12,13,25,17,15,16,13,21,24,19,18,23,20,26],
   [9,11,16,12,14,20,18,19,17,23,24,21,25,23,22,26,31,29,32,31],
-  [10,11,16,15,14,18,15,19,18,24,21,20,22,25,24,27,31,27,28,31]
+  [10,11,16,15,14,18,15,19,18,24,21,20,22,25,24,27,31,27,28,31],
+  [24,25,26,22,24,28,25,26,27,29,27,28,27,28,31,29,31,30,31,31,29,31,31,31]
 ];
 function pathFor(values,w,h,low,high) {
   const pts = values.map((n,i) => [w*i/(values.length-1),h-(n-low)*h/(high-low)]);
@@ -111,7 +120,8 @@ function summary() {
     ['monitors','Total monitors','MonitorCheck', count,'green'],
     ['alerts','Open alerts','Bell',active.length,'red'],
     ['backups','Backup success','DatabaseBackup', missed ? ((jobs-missed)*100/jobs).toFixed(1)+'%' : '100%', 'violet'],
-    ['cloud','Microsoft 365','Microsoft',services+'<small> / '+services+'</small>', 'blue']
+    ['cloud','Microsoft 365','Microsoft',services+'<small> / '+services+'</small>', 'blue'],
+    ['google','Google<span class="extended"> Workspace</span>','Cloud',googleServices.length+'<small> / '+googleServices.length+'</small>', 'teal']
   ];
   return `<div class="metrics">${metrics.map(([id,label,symbol,value,tone],i)=>
     `<button class="metric ${tone}" data-view="${id}"><span class="metric-label">${icon(symbol,17)} ${label}</span>
@@ -165,8 +175,30 @@ function alertRow(a,full) {
     ${full?icon('ChevronRight',15):''}
   </button>`;
 }
+function googlePreview(group) {
+  const rows = group.map(c => {
+    const sample = googleUsage[c.id];
+    const label = selected ? clients[c.id] : `<button class="client-link" data-client="${c.id}">${clients[c.id]}${icon('ChevronRight',14)}</button>`;
+    return `<tr><td>${label}</td><td>${sample.users}</td><td>${sample.active}</td><td>${sample.suspended}</td>
+      <td>${Math.round(100*sample.used/sample.limit)}%</td></tr>`;
+  }).join('');
+  const example = googleUsage[selected];
+  return `<div class="section-intro">${icon('Cloud')} Simulated Google Workspace data</div>
+    <section class="panel google-demo">
+      <h4>Provider-wide service status</h4>
+      <div class="google-services">${googleServices.map(s => `<div><strong>${s}</strong>${chip('Healthy')}</div>`).join('')}</div>
+      <p class="extra">These sample updates apply to all clients. You can monitor public service status without connecting a Google account.</p>
+    </section>
+    <section class="panel table-panel google-demo">
+      <h4>Organisation usage</h4>
+      <table><thead><tr><th>Client</th><th>Users</th><th>Signed in</th><th>Suspended</th><th>Storage</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p class="extra">Sign-ins cover the past 30 days. ${example ? example.used.toLocaleString('en-GB')+' GB used against a configured limit of '+example.limit.toLocaleString('en-GB')+' GB.' : 'Storage shows the share of each configured limit in use.'}</p>
+    </section>`;
+}
 function sectionBody() {
   const group = scoped();
+  if(current==='google') return googlePreview(group);
   if(current==='alerts') {
     const n = incidents().reduce((s,a)=>s+a.count,0);
     const total = incidents().length;

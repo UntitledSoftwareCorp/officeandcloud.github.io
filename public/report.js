@@ -1,11 +1,12 @@
 (() => {
   const month = 'November 2026';
   const clients = ['Northstar Health', 'Summit Legal', 'Harbour Studio'];
-  const services = ['Internet', 'Backups', 'Microsoft 365'];
+  const services = ['Internet', 'Backups', 'Microsoft 365', 'Google Workspace'];
   const incidents = [
     { day: 6, client: 0, service: 0, minutes: 9, notices: 14, issue: 'Internet outage', outcome: 'The office link came back online after 9 minutes.' },
     { day: 12, client: 1, service: 2, minutes: 17, notices: 6, issue: 'Exchange Online outage', outcome: 'Mail access returned after 17 minutes.' },
     { day: 18, client: 0, service: 1, notices: 3, issue: 'File backup failed', outcome: 'A second run completed and passed verification.' },
+    { day: 20, service: 3, minutes: 12, notices: 2, issue: 'Google Drive disruption', outcome: 'Google reported service restored after 12 minutes.' },
     { day: 24, client: 1, service: 0, minutes: 7, notices: 8, issue: 'Internet outage', outcome: 'The office link came back online after 7 minutes.' },
     { day: 29, client: 2, service: 1, notices: 3, issue: 'Archive backup delayed', outcome: 'The archive finished 23 minutes behind schedule.' }
   ];
@@ -15,11 +16,11 @@
   window.monthlyReport = (client = 'All clients', brand = 'Office & Cloud') => {
     const all = client === 'All clients';
     const index = Math.max(0, clients.indexOf(client));
-    const events = incidents.filter(event => all || event.client === index);
+    const events = incidents.filter(event => all || event.client == null || event.client === index);
     const total = events.length;
     const notices = events.reduce((sum, event) => sum + event.notices, 0);
     const count = all ? clients.length : 1;
-    // One internet link and one Microsoft 365 tenant per client, 20 backups daily.
+    // One internet link and one Microsoft 365 tenant per client. Google status is provider-wide.
     const minutes = 30 * 24 * 60 * count;
     const jobs = 30 * 20 * count;
     const lost = id => events.filter(e => e.service === id).reduce((sum, e) => sum + e.minutes, 0);
@@ -28,7 +29,8 @@
     const metrics = [
       ['Internet uptime', percent(lost(0), minutes)],
       ['On-time backups', percent(late, jobs)],
-      ['Microsoft 365 uptime', percent(lost(2), minutes)]
+      ['Microsoft 365 uptime', percent(lost(2), minutes)],
+      ['Google Workspace', percent(lost(3), 30 * 24 * 60)]
     ];
     const days = Array.from({ length: 30 }, (_, i) => i + 1);
     const history = services.map((label, id) => {
@@ -55,10 +57,10 @@
       <p class="mr-note">Grouping related alerts reduced ${notices} notifications to ${total} ${total === 1 ? 'incident' : 'incidents'}.</p>
       <ol class="mr-events">
         ${events.map(e => `<li><time datetime="2026-11-${String(e.day).padStart(2, '0')}">${e.day} Nov</time>
-          <div><strong>${e.issue}</strong>${all ? ' · ' + clients[e.client] : ''}<p>${e.outcome}</p></div>
+          <div><strong>${e.issue}</strong>${e.client == null ? ' · Provider-wide' : all ? ' · ' + clients[e.client] : ''}<p>${e.outcome}</p></div>
         </li>`).join('')}
       </ol>
-      <p class="mr-foot">Based on ${count === 1 ? 'one internet link' : count + ' internet links'}, ${jobs.toLocaleString('en-US')} scheduled backups and ${count === 1 ? 'one Microsoft 365 tenant' : count + ' Microsoft 365 tenants'}.</p>
+      <p class="mr-foot">Sample report using fictional data for ${count === 1 ? 'one internet link' : count + ' internet links'}, ${jobs.toLocaleString('en-US')} scheduled backups, ${count === 1 ? 'one Microsoft 365 tenant' : count + ' Microsoft 365 tenants'} and provider-wide Google Workspace status.</p>
     </article>`;
   };
 })();

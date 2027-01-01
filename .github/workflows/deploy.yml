@@ -29,6 +29,7 @@ jobs:
           for file in index.html 404.html CNAME app.js icons.js report.js styles.css report.css \
             product.html auth.js auth.css workspace.js workspace.css \
             monthly.js monthly.css microsoft.js microsoft.css \
+            google.js google.css google-callback.html google-callback.js \
             assets/Inter.woff2 assets/Inter-LICENSE.txt assets/Lucide-LICENSE.txt \
             assets/cloudcase-logo-for-light.svg assets/cloudcase-logo-for-dark.svg \
             assets/sky.png assets/icon-light-64.png; do

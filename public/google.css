@@ -1,0 +1,24 @@
+#google-dialog{width:min(550px,95vw);max-height:92dvh;padding:28px;background:#fff;font-size:14px;line-height:1.55;color:var(--ink);overscroll-behavior:contain}
+#google-dialog h2{margin:0 0 8px;font-size:23px;letter-spacing:-.045em;text-align:left}
+#google-dialog p{font-size:14px;line-height:1.55;margin:6px 0 12px;color:var(--muted)}
+#google-dialog fieldset{border:0;min-width:0;display:flex;flex-direction:column;gap:8px;margin:18px 0}
+#google-dialog label,#google-dialog legend{display:block;color:var(--ink);font-size:13px;font-weight:600}
+#google-dialog legend{margin-bottom:7px}
+#google-dialog label:has(input[type=radio]){border-radius:11px;padding:10px 13px;border:1px solid #d7dce7;cursor:pointer}
+#google-dialog label:has(input:checked){background:#f6f3ff;border-color:#8258e9}
+#google-dialog input[type=radio]{accent-color:var(--primary);margin-right:6px;vertical-align:middle}
+#google-dialog small{display:block;font-size:12px;color:var(--muted);font-weight:430}
+#google-dialog label small{margin:3px 0 0 22px}
+#google-dialog input:not([type=radio]){width:100%;min-width:0;display:block;margin:5px 0 12px;border-radius:9px;border:1px solid #cdd4e2;padding:10px 12px;font:inherit;font-weight:450;color:var(--ink)}
+#google-dialog input[readonly]{background:#f6f7fc}
+#google-dialog .google-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#google-dialog details{background:#f7f8fb;padding:10px 14px;margin:0 0 14px;border-radius:10px}
+#google-dialog summary{font-size:14px;font-weight:630;display:list-item;padding:0;color:#5833b9}
+#google-dialog ol{padding:0 0 0 18px;overflow-wrap:anywhere}
+#google-dialog li{font-size:13px;margin-top:9px}
+#google-dialog a{text-decoration:underline;color:#5430c1}
+#google-dialog .google-actions{margin-top:18px;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}
+#google-dialog button:disabled{cursor:wait;opacity:.6}
+#google-dialog [role=status]:not(:empty){margin-top:12px;color:#5f32c5;font-size:14px}
+#google-dialog [role=status].google-error{color:#a32531}
+@media(max-width:540px){#google-dialog{padding:20px}#google-dialog input:not([type=radio]){font-size:16px}#google-dialog .google-pair{grid-template-columns:1fr;gap:0}#google-dialog .btn.small{padding-inline:12px;flex:1}}
