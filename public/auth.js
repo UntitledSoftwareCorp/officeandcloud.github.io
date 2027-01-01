@@ -10,6 +10,7 @@
   const endpoint = 'https://7ecsda3z7i.execute-api.ca-central-1.amazonaws.com';
   const connectors = 'https://2a50382bb4.execute-api.ca-central-1.amazonaws.com';
   const infrastructure = 'https://pp374z3ln2.execute-api.ca-central-1.amazonaws.com';
+  const sites = 'https://nj2463vlh4.execute-api.ca-central-1.amazonaws.com';
   const page = new URL(location.href);
   history.replaceState(null, '', '/');
   const access = document.getElementById('access');
@@ -95,7 +96,8 @@
     if (!session || !/^\/v1\/[a-z]+$/.test(path)) throw new Error('Please log in again.');
     if (session.expires < Date.now()+60000) await refresh();
     const isConnector = path === '/v1/microsoft' || path === '/v1/google';
-    const target = path === '/v1/cloud' ? infrastructure : isConnector ? connectors : endpoint;
+    const target = path === '/v1/sites' ? sites :
+      path === '/v1/cloud' ? infrastructure : isConnector ? connectors : endpoint;
     const response = await fetch(target + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers:{Authorization:'Bearer '+session.access,...(body === undefined ? {} : {'Content-Type':'application/json'})},

@@ -208,6 +208,101 @@
     }
   }
 
+  const billing = {aws:'AWS', azure:'Azure', gcp:'Google Cloud'};
+  const asOf = new Intl.DateTimeFormat('en-GB', {
+    timeZone:'UTC', day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'
+  });
+  async function readCosts(api, params) {
+    try {
+      const data = await api('/v1/sites', {action:'report',...params});
+      if (data.month !== params.month || !Array.isArray(data.rows)) return null;
+      // Don't present a partial or mismatched selection as a complete report.
+      if (data.rows.some(row => !row.id || !Object.hasOwn(billing, row.kind)
+        || (params.client !== undefined && row.client !== params.client))) return null;
+      return data.rows;
+    } catch { return null; }
+  }
+
+  function money(amount, currency) {
+    const options = {maximumFractionDigits:4};
+    if (currency) Object.assign(options, {style:'currency', currency, currencyDisplay:'code'});
+    const format = new Intl.NumberFormat('en-GB', options);
+    // Preserve the sign of very small credits and charges instead of reporting zero.
+    if (amount && Math.abs(amount) < 0.0001) {
+      return (amount < 0 ? '> ' : '< ') + format.format(Math.sign(amount) * 0.0001);
+    }
+    return format.format(amount);
+  }
+
+  function providerCost(parent, row, month) {
+    const line = add(parent, 'div', 'cost');
+    line.dataset.kind = row.kind;
+    const scope = row.kind === 'aws' ? 'Cost allocation tag · ' + row.tagKey + ' = ' + row.tagValue
+      : row.kind === 'azure' ? 'Resource group · ' + row.resourceGroup : 'Project · ' + row.projectId;
+    const source = add(line, 'div');
+    add(source, 'strong', '', billing[row.kind]);
+    add(source, 'p', 'sub', scope);
+    const currency = typeof row.currency === 'string' && /^[A-Z]{3}$/.test(row.currency) ? row.currency : null;
+    const at = Date.parse(row.at);
+    const current = month === new Date().toISOString().slice(0,7);
+    const dated = Number.isFinite(at);
+    const measured = currency && Number.isFinite(row.amount) && (!dated || at >= Date.parse(month + '-01T00:00:00Z'));
+    const stale = measured && (row.error || (current && (!dated || Date.now() - at > 48*3600000)));
+    const state = measured ? stale ? 'stale' : 'ready'
+      : row.error || row.amount != null ? 'unavailable' : 'pending';
+    line.dataset.state = state;
+    const amount = add(line, 'div', 'cost-value');
+    const labels = {stale:'Stale · last known', ready:'Reported', unavailable:'Unavailable', pending:'Pending'};
+    add(amount, 'strong', '', measured ? money(row.amount, currency) : labels[state]);
+    const messages = {authorization:'Billing access required', configuration:'Check billing setup',
+      collection:'Collection failed', unavailable:'No billing data'};
+    const status = measured ? [labels[state], row.estimated ? 'Estimated' : '', dated ? asOf.format(at) + ' UTC' : '']
+      : [state === 'pending' ? 'Awaiting the first reading' : 'No usable reading'];
+    if (Object.hasOwn(messages, row.error)) {
+      if (!measured) status.length = 0;
+      status.push(messages[row.error]);
+    }
+    add(amount, 'p', 'sub', status.filter(Boolean).join(' · '));
+    const budget = add(line, 'div', 'cost-budget');
+    add(budget, 'p', 'sub', 'Monthly budget');
+    if (!Number.isFinite(row.budget)) {
+      add(budget, 'span', '', 'Not set');
+      return;
+    }
+    add(budget, 'strong', '', money(row.budget, currency));
+    if (!currency) add(budget, 'p', 'sub', 'Billing currency pending');
+    if (state === 'ready') {
+      const over = row.amount > row.budget;
+      add(budget, 'p', over ? 'open' : 'sub', over ? 'Over budget' : row.amount === row.budget ? 'At budget' : 'Within budget');
+    }
+  }
+
+  function websiteCosts(parent, rows, month) {
+    add(add(parent, 'div', 'section'), 'h3', '', 'Website solution costs');
+    if (!rows) {
+      add(parent, 'p', 'sub', 'Website costs could not be loaded for this selection. This report excludes billing data.');
+      return;
+    }
+    if (!rows.length) {
+      add(parent, 'p', 'sub', 'No website costs assigned for this month.');
+      return;
+    }
+    add(parent, 'p', 'sub', 'Each line shows the selected month’s costs for the assigned resources in the provider’s billing currency. Budgets apply to individual lines. Daily updates may lag.');
+    const sites = new Map();
+    for (const row of rows) {
+      if (!sites.has(row.id)) sites.set(row.id, []);
+      sites.get(row.id).push(row);
+    }
+    for (const group of sites.values()) {
+      const {name,domain,client} = group[0];
+      const site = add(parent, 'section', 'site');
+      const heading = add(site, 'h4');
+      add(heading, 'strong', '', name);
+      add(heading, 'span', 'sub', domain + ' · ' + clientLabel(client));
+      for (const row of group) providerCost(site,row,month);
+    }
+  }
+
   function draw(paper, data, month, client, brand) {
     const heading = add(paper, 'header', 'mast');
     const mark = add(heading, 'strong', 'brand', brand || company);
@@ -218,27 +313,30 @@
     const current = month === new Date().toISOString().slice(0,7);
     add(paper, 'p', 'sub', current ? 'Month to date through ' + stamp(data.to) + ' UTC' : 'Calendar month in UTC');
     const usable = data.knownMinutes || data.incidents.length || data.backups.successes || data.backups.failures || data.cloud.length;
-    if (!usable) {
+    if (usable) {
+      metrics(paper, data);
+      const start = data.firstRecordedAt && Date.parse(data.firstRecordedAt) > Date.parse(data.from)
+        ? 'First record on ' + stamp(data.firstRecordedAt) + ' UTC. ' : '';
+      add(paper, 'p', 'sub', start + 'Uptime uses ' + duration(data.knownMinutes) + ' of recorded monitor time, summed across monitors. Unobserved time is excluded. Backup success counts reported results.');
+      history(paper, data, month);
+      incidents(paper, data.incidents, data.monitors);
+      for (const kind of Object.keys(providers)) {
+        // Earlier Microsoft-only reports did not include a provider key.
+        cloudDetails(paper, kind, data.cloud.filter(tenant => (tenant.kind ?? 'm365') === kind));
+      }
+      vmDetails(paper, data.cloud.filter(account => Object.hasOwn(infrastructure,account.kind)));
+    } else {
       const blank = add(paper, 'section', 'blank');
-      add(blank, 'h3', '', 'No recorded activity');
-      add(blank, 'p', 'sub', 'There are no recorded results for this client selection and month. Try another month or start collecting check-ins.');
-      return mark;
+      add(blank, 'h3', '', 'No monitoring activity');
+      add(blank, 'p', 'sub', 'No monitoring results were recorded for this selection and month.');
     }
-    metrics(paper, data);
-    const start = data.firstRecordedAt && Date.parse(data.firstRecordedAt) > Date.parse(data.from)
-      ? 'First record on ' + stamp(data.firstRecordedAt) + ' UTC. ' : '';
-    add(paper, 'p', 'sub', start + 'Uptime uses ' + duration(data.knownMinutes) + ' of recorded monitor time, summed across monitors. Unobserved time is excluded. Backup success counts reported results.');
-    history(paper, data, month);
-    incidents(paper, data.incidents, data.monitors);
-    for (const kind of Object.keys(providers)) {
-      // Earlier Microsoft-only reports did not include a provider key.
-      cloudDetails(paper, kind, data.cloud.filter(tenant => (tenant.kind ?? 'm365') === kind));
+    const costs = add(paper, 'section', 'costs');
+    if (usable) {
+      monitorDetails(paper, data.monitors);
+      add(paper, 'p', 'foot', 'All times are UTC. Incident outcomes reflect the end of the reporting period.'
+        + (data.monitors.some(m => Object.hasOwn(providers, m.kind)) ? ' Cloud percentages measure monitor health, including service issues, capacity warnings and missed or failed data collection.' : ''));
     }
-    vmDetails(paper, data.cloud.filter(account => Object.hasOwn(infrastructure,account.kind)));
-    monitorDetails(paper, data.monitors);
-    add(paper, 'p', 'foot', 'All times are UTC. Incident outcomes reflect the end of the reporting period.'
-      + (data.monitors.some(m => Object.hasOwn(providers, m.kind)) ? ' Cloud percentages measure monitor health, including service issues, capacity warnings and missed or failed data collection.' : ''));
-    return mark;
+    return {mark,costs};
   }
 
   window.openMonthlyReport = function openMonthlyReport({root, api, client = null, clients = [], onClientChange}) {
@@ -290,6 +388,7 @@
       const params = {month:month.value};
       if (client !== null) params.client = client;
       try {
+        const costs = readCosts(api, params);
         const data = await api('/v1/report',params);
         if (seq !== request || !root.contains(paper)) return;
         for (const item of [...data.monitors,...data.incidents,...data.cloud]) {
@@ -297,9 +396,21 @@
         }
         populate();
         paper.replaceChildren();
-        mark = draw(paper, data, month.value, client, brand.value.trim());
+        const report = draw(paper, data, params.month, client, brand.value.trim());
+        mark = report.mark;
+        paper.hidden = false;
         status.textContent = '';
-        paper.hidden = print.disabled = false;
+        add(report.costs, 'p', 'sub', 'Website costs are still loading.').setAttribute('role','status');
+        const rows = await costs;
+        if (seq !== request || !root.contains(paper)) return;
+        report.costs.replaceChildren();
+        for (const row of rows || []) if (typeof row.client === 'string') names.add(row.client);
+        populate();
+        if (!rows || rows.length || data.monitors.some(m => m.kind === 'website')) {
+          websiteCosts(report.costs, rows, params.month);
+        }
+        print.disabled = false;
+        retry.hidden = rows !== null;
       } catch {
         if (seq !== request || !root.contains(paper)) return;
         status.textContent = 'Couldn’t load this report. Check your connection and try again.';

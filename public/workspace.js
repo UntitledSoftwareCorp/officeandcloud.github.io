@@ -12,6 +12,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   ];
   const views = {
     overview: ['Overview', 'LayoutDashboard'],
+    sites: ['Websites', 'Globe'],
     monitors: ['Monitors', 'Activity'],
     alerts: ['Alerts', 'Bell'],
     backups: ['Backups', 'DatabaseBackup'],
@@ -47,7 +48,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   const kindOptions = (manualOnly = false) => Object.entries(kinds)
     .filter(([key]) => !manualOnly || !managedKind(key))
     .map(([key, label]) => `<option value="${key}">${label}</option>`).join('');
-  let monitors = [], incidents = [], selected = 'all', view = 'overview', loaded = false;
+  let monitors = [], incidents = [], selected = 'all', view = 'overview', loaded = false, websites;
   let generation = 0, chartGeneration = 0, writing = false, stopped = false;
   root.innerHTML = `
     <header class="ws-top">
@@ -83,8 +84,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
           <div class="ws-intro">
             <div class="ws-emblem">${icon('Activity', 28)}</div>
             <h2 id="ws-welcome-heading">Add your first monitor</h2>
-            <p>Track a backup, server, website or scheduled job. Each check-in tells you when it last ran and whether it succeeded.</p>
+            <p>Monitor a website directly or track check-ins from your jobs, servers and backups.</p>
             <button class="btn purple small" id="ws-first">${icon('Plus')} Add monitor</button>
+            <button id="ws-first-sites" data-view="sites" class="btn light small">${icon('Globe')} Websites</button>
             <button id="ws-first-infra" data-view="infra" class="ws-link">Connect a cloud account ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-cloud" class="ws-link">Connect Microsoft 365 ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-google" class="ws-link">Connect Google Workspace ${icon('ArrowRight', 16)}</button>
@@ -132,7 +134,13 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         </section>
         <section id="ws-cloud" aria-label="Microsoft 365 tenants" hidden></section>
         <section id="ws-google" aria-label="Google Workspace" hidden></section>
+        <section id="ws-sites" aria-label="Websites" hidden></section>
         <section id="ws-infra" aria-label="Cloud accounts" hidden>
+          <button id="ws-infra-sites" class="ws-panel" data-view="sites">
+            ${icon('Globe',22)}<span><strong>Websites</strong>Check HTTPS availability, view Cognito users and track cloud costs by website.</span>
+            ${icon('ArrowRight')}
+          </button>
+          <h2 class="ws-vm-heading">Monitor virtual machines</h2>
           <div class="ws-provider-picker">
             ${Object.entries(providers).map(([key,p]) => `
               <button id="ws-${key}-connect" class="ws-panel" data-connect="${key}" aria-label="Connect ${p.name}">
@@ -324,7 +332,8 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     if (members.some(m => m.kind === 'google')) guidance.push('Check Google’s provider-wide service status, the storage limit and the latest account reading in Google Workspace.');
     if (members.some(m => m.kind === 'm365')) guidance.push('Review Microsoft 365 service health, mailbox usage and connection permissions.');
     if (members.some(m => infrastructureKind(m.kind))) guidance.push('Open Cloud accounts to check the latest reading, VM health and stopped VM alert settings.');
-    if (members.some(m => !managedKind(m.kind))) guidance.push('Review the last check-in and the job logs.');
+    if (members.some(m => m.managedSite)) guidance.push('Open Websites to check the HTTPS response and run a fresh check.');
+    if (members.some(m => !managedKind(m.kind) && !m.managedSite)) guidance.push('Review the last check-in and the job logs.');
     openDialog('Alert details', `
       <p><strong>${escape(item.client || 'No client')}${item.group ? ' · ' + escape(item.group) : ''}</strong></p>
       <p>Started ${escape(time(item.startedAt))}${reopen ? ' · Acknowledged ' + escape(time(item.acknowledgedAt)) : ''}</p>
@@ -599,10 +608,11 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     $('#ws-cloud').hidden = view !== 'cloud';
     $('#ws-google').hidden = view !== 'google';
     $('#ws-infra').hidden = view !== 'infra';
+    $('#ws-sites').hidden = view !== 'sites';
     $('#ws-reports').hidden = view !== 'reports';
     $('.ws-client').hidden = !monitors.length || view === 'reports';
     $('.ws-refresh').hidden = view === 'reports';
-    $('#ws-add').hidden = welcome || view === 'reports' || view === 'cloud' || view === 'google' || view === 'infra';
+    $('#ws-add').hidden = welcome || !['overview','alerts','monitors','backups'].includes(view);
     $('#ws-connect').hidden = view !== 'cloud';
     $('#ws-google-connect').hidden = view !== 'google';
     $('#ws-add').disabled = $('#ws-connect').disabled = $('#ws-google-connect').disabled = monitors.length >= 50;
@@ -621,6 +631,10 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     if (view === 'cloud') microsoft(data.filter(d => d.monitor.kind === 'm365'));
     if (view === 'google') googleWorkspace(data.filter(d => d.monitor.kind === 'google'));
     if (view === 'infra') infrastructure(data.filter(d => infrastructureKind(d.monitor.kind)), now);
+    if (view === 'sites') {
+      websites ??= window.createWebsites({root:$('#ws-sites'), api, icon, refresh:reload});
+      websites.update(selectedClient(),Array.from(clients.options).slice(1).map(o=>o.value.slice(1)));
+    }
     if (view === 'reports' && (openReports || !$('#ws-reports').childElementCount)) {
       window.openMonthlyReport({
         root:$('#ws-reports'), api, email, client:selectedClient(),
@@ -636,8 +650,8 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     $('#ws-kind').hidden = backups;
     $('#ws-list-title').textContent = backups ? 'Backup jobs' : 'Monitors';
     const kind = backups ? 'backup' : $('#ws-kind').value;
-    $('#ws-commands').hidden = managedKind(kind) || (!kind && data.length > 0 && data.every(d => managedKind(d.monitor.kind)));
     const matches = data.filter(({monitor:m}) => !kind || (m.kind || 'job') === kind);
+    $('#ws-commands').hidden = managedKind(kind) || (matches.length > 0 && matches.every(({monitor:m}) => managedKind(m.kind) || m.managedSite));
     const inFilter = key => item => key === 'all' || item.status[0] === key;
     for (const button of root.querySelectorAll('[data-filter]')) {
       const key = button.dataset.filter;
@@ -835,7 +849,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
 
   function confirmRemoval(monitor) {
     openDialog('Remove monitor?', `
-      <p>Removing <strong dir="auto"></strong> ${managedKind(monitor.kind) ? 'disconnects this monitor and deletes any saved credentials.' : 'disables its check-in token.'} Past reports may still include its recorded checks.</p>
+      <p>Removing <strong dir="auto"></strong> ${monitor.managedSite ? 'stops HTTPS checks and removes its website settings. Shared cloud connections remain available.' : managedKind(monitor.kind) ? 'disconnects this monitor and deletes any saved credentials.' : 'disables its check-in token.'} Past reports may still include its recorded checks.</p>
       <div class="ws-buttons"><button class="btn light small" data-close>Cancel</button>
         <button class="btn small ws-danger" id="ws-confirm">Remove monitor</button></div>`);
     modal.querySelector('strong').textContent = monitor.name;
@@ -915,6 +929,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   document.addEventListener('visibilitychange', whenVisible);
   function cleanup() {
     stopped = true;
+    websites?.dispose();
     ++generation;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', whenVisible);

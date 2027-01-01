@@ -63,6 +63,16 @@
 .month-vms {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:8px 0;padding:9px 14px;background:#f6f7fc;border-radius:9px}
 .month-vms dt {color:var(--muted);font-size:12px}
 .month-vms dd {font-size:16px;font-weight:625}
+.month-costs>.month-sub {break-after:avoid}
+.month-site {margin-top:14px;border:1px solid var(--line);border-radius:10px;break-inside:avoid}
+.month-site h4 {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;padding:10px 14px;background:#f5f4ff;border-radius:9px 9px 0 0;font-size:15px;break-after:avoid}
+.month-cost {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:14px;padding:13px 14px;border-top:1px solid var(--line);break-inside:avoid}
+.month-cost .month-sub {font-size:12px}
+.month-cost-value strong {color:#164835;font-size:16px;font-weight:660;letter-spacing:-.015em}
+.month-cost:not([data-state="ready"]) .month-cost-value strong {color:#96480c}
+.month-cost[data-state="pending"] .month-cost-value strong {color:var(--muted)}
+.month-cost-budget {text-align:right}
+.month-cost-budget .month-open {font-weight:625;font-size:12px}
 .month-foot {border-top:1px solid var(--line);margin-top:15px;padding-top:14px;font-size:12px}
 .month-blank {margin-top:28px;padding:32px;background:#f7f8fd;text-align:center;border-radius:12px}
 .month-blank p {max-width:440px;margin:8px auto 0}
@@ -72,6 +82,10 @@
   .month-tools input,.month-tools select {font-size:16px}
 }
 @media screen and (max-width:690px) {
+  .month-site h4 {display:grid;padding:10px}
+  .month-cost {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+  .month-cost>div:first-child {grid-column:1/-1}
+  .month-cost-value strong {font-size:14px}
   .month-vms {grid-template-columns:repeat(3,minmax(0,1fr));padding:9px}
   #monthly-paper {padding:18px;font-size:13px}
   .month-mast {gap:4px}
@@ -133,5 +147,9 @@
   .month-foot {margin-top:10px;padding-top:8px}
   .month-vms {margin-block:5px;padding-block:5px}
   .month-vms dd {font-size:10pt}
+  .month-site {margin-top:9px}
+  .month-site h4,.month-cost {padding:6px 10px}
+  .month-site h4,.month-cost-value strong {font-size:10pt}
+  .month-cost .month-sub,.month-cost-budget .month-open {font-size:8.5pt}
   .month-log li {grid-template-columns:96px minmax(0,1fr) 108px}
 }

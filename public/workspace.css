@@ -28,6 +28,13 @@
 #ws-nav button[aria-current] {background:#ebe6ff;color:#5e31ce;font-weight:640}
 #ws-badge {font-size:11px;color:#a71d33;background:#ffe1e6;padding:1px 6px;border-radius:6px;margin-left:auto}
 #ws-first-infra {margin-top:10px}
+#ws-first-sites {margin:8px 0 0}
+#ws-infra-sites {color:var(--accent);background:#f1edff;border-color:#dbd1ff;display:flex;align-items:center;gap:16px;width:100%;padding:18px;text-align:left}
+#ws-infra-sites:hover {border-color:var(--primary)}
+#ws-infra-sites span {color:var(--muted);font-size:14px}
+#ws-infra-sites strong {display:block;font-size:16px;color:var(--accent)}
+#ws-infra-sites svg:last-child {margin-left:auto}
+#workspace .ws-vm-heading {margin:24px 0 14px;font-size:18px}
 .ws-heading,.ws-tools {justify-content:space-between}
 .ws-heading {margin-bottom:23px;flex-wrap:wrap}
 .ws-heading>div {margin-right:auto}
@@ -195,7 +202,7 @@
 
 @media (max-width:1090px) {
   .ws-shell {display:block;padding-top:18px}
-  #ws-nav {position:static;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:28px;padding:6px}
+  #ws-nav {position:static;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:28px;padding:6px}
   #ws-nav button {justify-content:center;gap:6px;font-size:13px;padding:6px 8px}
   #ws-badge {margin-left:0}
 }

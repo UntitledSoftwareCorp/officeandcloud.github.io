@@ -1,0 +1,580 @@
+'use strict';
+
+// All website data belongs to the signed-in workspace. Only the directory dialog
+// asks for user records, and its page data is discarded as soon as it closes.
+window.createWebsites = function createWebsites({root,api,icon,refresh}) {
+  const $ = sel => root.querySelector(sel);
+  const call = (action,body={}) => api('/v1/sites',{action,...body});
+  const labels = {aws:'AWS',azure:'Azure',gcp:'Google Cloud'};
+  const providers = Object.keys(labels);
+  const text = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  const date = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) : '—';
+  const money = (amount,currency) => {
+    if (!Number.isFinite(amount)) return '—';
+    const tiny=amount!==0 && Math.abs(amount)<0.01;
+    const value = amount.toLocaleString(undefined,tiny ? {maximumSignificantDigits:3} : {minimumFractionDigits:2,maximumFractionDigits:2});
+    return value + (currency ? ' ' + text(currency) : '');
+  };
+  const input = (name,label,value='',options='required maxlength="80"',type='text') => `
+    <label>${label}<input name="${name}" type="${type}" autocomplete="off" value="${text(value)}" ${options}></label>`;
+  const option = (value,label) => `<option value="${text(value)}">${text(label)}</option>`;
+  const message = '<p role="alert" class="ws-error"></p>';
+  const close = '<button type="button" class="btn light small" data-close>Close</button>';
+  const linkName = id => links.find(l=>l.id===id)?.name || 'Connection unavailable';
+  const field = (form,key) => form.elements.namedItem(key);
+  const read = (form,key) => field(form,key).value.trim();
+  const errorText = err => err.message || 'The request could not be completed. Try again.';
+  let sites=[], links=[], month='', clients=[], client=null;
+  let stopped=false, generation=0, ready=false, expiryTimer;
+  root.innerHTML = `
+    <div class="site-toolbar">
+      <button class="btn purple small" id="site-add" disabled>${icon('Plus')} Add website</button>
+      <button class="btn light small" id="site-connections" disabled>${icon('CloudCog')} Connections</button>
+    </div>
+    <p id="site-notice" role="status">Loading websites…</p>
+    <div id="site-list"></div>
+    <dialog id="site-dialog" aria-labelledby="site-title"></dialog>
+    <dialog id="site-links" aria-labelledby="site-link-title"></dialog>`;
+  const dialog=$('#site-dialog'), setup=$('#site-links'), notice=$('#site-notice'), list=$('#site-list');
+  function display(el,title,content) {
+    const id=el===setup ? 'site-link-title' : 'site-title';
+    el.innerHTML=`<h2 id="${id}" tabindex="-1">${text(title)}</h2>${content}${message}`;
+    if (!el.open) el.showModal();
+    el.scrollTop=0;
+    el.querySelector('h2').focus({preventScroll:true});
+  }
+  for (const el of [dialog,setup]) {
+    el.onclick=event=>{ if (event.target.closest('[data-close]')) el.close(); };
+    el.oncancel=event=>{ if (el.hasAttribute('aria-busy')) event.preventDefault(); };
+    el.onclose=()=>{
+      if (!el.open) el.replaceChildren();
+      if (el===setup && dialog.open) syncLinks();
+    };
+  }
+
+  // Lock each dialog independently. Refreshing the background list cannot
+  // reset unsaved form fields or overwrite a more recent response.
+  async function run(el,task) {
+    if (stopped || el.hasAttribute('aria-busy')) return;
+    const buttons=[...el.querySelectorAll('button:enabled')];
+    const warning=el.querySelector('.ws-error');
+    warning.textContent='';
+    el.setAttribute('aria-busy','true');
+    buttons.forEach(button=>button.disabled=true);
+    try { await task(); }
+    catch (e) {
+      if (warning.isConnected) warning.textContent=errorText(e);
+    } finally {
+      el.removeAttribute('aria-busy');
+      for (const button of buttons) if (button.isConnected) button.disabled=false;
+    }
+  }
+
+  async function update(nextClient,allClients) {
+    if (client!==nextClient) {
+      list.replaceChildren();
+      notice.textContent='Loading websites…';
+    }
+    client=nextClient;
+    clients=allClients;
+    const ticket=++generation;
+    if (!ready) list.replaceChildren();
+    try {
+      const data=await call('list');
+      if (stopped || ticket!==generation) return;
+      ({sites,links,month}=data);
+      ready=true;
+      notice.textContent='';
+      $('#site-add').disabled=$('#site-connections').disabled=false;
+      render();
+    } catch (err) {
+      if (stopped || ticket!==generation) return;
+      list.replaceChildren();
+      notice.textContent='Couldn’t load websites. Select Refresh to try again.';
+    }
+  }
+
+  function changed() {
+    if (stopped) return;
+    ++generation;
+    render();
+    refresh();
+  }
+
+  function costScope(cost) {
+    if (cost.kind==='aws') return cost.tagKey+' = '+cost.tagValue;
+    return cost.kind==='azure' ? cost.resourceGroup : cost.projectId;
+  }
+
+  // Age readings in place even when refreshing is paused by another dialog.
+  function ageReadings() {
+    clearTimeout(expiryTimer);
+    const now=Date.now();
+    let next=Infinity;
+    for (const node of list.querySelectorAll('[data-expires]')) {
+      const expires=Number(node.dataset.expires);
+      if (expires>now) {
+        next=Math.min(next,expires);
+      } else {
+        if (node.classList.contains('site-status')) {
+          node.className='site-status status orange';
+          node.textContent='Overdue';
+        } else node.hidden=false;
+        delete node.dataset.expires;
+      }
+    }
+    if (Number.isFinite(next)) expiryTimer=setTimeout(ageReadings,Math.min(next-now,2147483647));
+  }
+
+  function costLine(cost) {
+    const reason={
+      authorization:'Check billing access.', configuration:'Review the billing scope.',
+      collection:'The latest cost check failed.', unavailable:'Billing data is unavailable.'
+    };
+    const hasCost=Number.isFinite(cost.amount);
+    const over=hasCost && Number.isFinite(cost.budget) && cost.amount > cost.budget;
+    return `<div class="site-cost">
+      <div><strong>${labels[cost.kind]}</strong><small>${text(linkName(cost.linkId))} · ${text(costScope(cost))}</small>
+        <small>${cost.at ? 'Checked '+text(date(cost.at)) : 'Awaiting first update'}${cost.estimated?' · Estimate':''}</small></div>
+      <div><strong>${hasCost ? money(cost.amount,cost.currency) : '—'}</strong>
+        ${Number.isFinite(cost.budget)?`<small>Budget ${money(cost.budget,cost.currency)}</small>`:''}
+        ${over?'<span class="status orange">Over budget</span>':''}
+        ${hasCost?`<span hidden data-expires="${Date.parse(cost.at)+48*3600000}"><span class="status orange">Stale cost</span></span>`:''}
+        ${cost.error?`<small class="site-warning">${text(reason[cost.error] || 'Check the connection.')}${hasCost?' Showing prior cost.':''}</small>`:''}</div>
+      <button class="ws-link" data-cost="${text(cost.kind)}">Update cost</button>
+    </div>`;
+  }
+
+  function render() {
+    clearTimeout(expiryTimer);
+    const visible=sites.filter(site=>client===null || site.client===client);
+    list.replaceChildren();
+    const pending=links.filter(l=>l.pending).length;
+    $('#site-connections').innerHTML=icon('CloudCog')+' Connections'+(links.length ? ' ('+links.length+')':'');
+    notice.textContent=pending ? 'Finish AWS role setup in Connections to use it on your sites.' : '';
+    if (!visible.length) {
+      list.innerHTML=`<div class="ws-panel site-empty">
+        <span>${icon('Globe',28)}</span><h2>${sites.length ? 'No websites for this client' : 'Monitor your websites'}</h2>
+        <p>Start with a public domain. Office &amp; Cloud checks HTTPS every five minutes.</p>
+        <div class="site-tip">${icon('CloudCog',21)}<div><strong>One connection, many websites</strong>
+          <p>Connect AWS once, then choose a Cognito user pool and cost allocation tag for each website. You can also track an Azure resource group or Google Cloud project.</p></div></div>
+      </div>`;
+      return;
+    }
+    for (const site of visible) {
+      const card=document.createElement('article');
+      const check=site.check, dir=site.directory;
+      card.className='site-card ws-panel';
+      card.dataset.id=site.id;
+      const state=!check?'Pending':check.ok?'Online':'Offline';
+      const details=check ? [check.status?'HTTP '+check.status:'No HTTP response',Number.isFinite(check.ms)?check.ms+' ms':'',date(check.at)].filter(Boolean).join(' · ') : 'Awaiting the first check';
+      card.innerHTML=`<div class="site-heading">
+          <div class="site-name"><strong>${text(site.name)}</strong><span class="site-domain">${text(site.domain)}</span>
+            ${site.client?`<small>${text(site.client)}</small>`:''}</div>
+          <div class="site-options"><button class="ws-link site-edit">Edit</button><button class="ws-link ws-remove site-remove">Remove</button></div>
+        </div>
+        <div class="site-reading">
+          <div><h3>${icon('Activity',17)} HTTPS <span class="site-status status ${!check?'slate':check.ok?'green':'red'}" ${check?`data-expires="${Date.parse(check.at)+15*60000}"`:''}>${state}</span></h3>
+            <small>${text(details)}</small><button class="ws-link site-check">${icon('RefreshCw',15)} Check now</button>
+            <small>Checks run every five minutes. You can check manually once a minute.</small></div>
+          <div><h3>${icon('UsersRound',17)} Cognito users</h3><small>${dir?text(dir.poolName || dir.poolId):'No user pool selected'}</small>
+            <button class="ws-link site-users">${dir?'View users':'Link user pool'} ${icon('ArrowRight',15)}</button></div>
+        </div>
+        <div class="site-billing">
+          <h3>${icon('ChartColumn',17)} Cloud costs <small>${text(month)} · Month to date</small></h3>
+          ${site.costs.length?site.costs.map(costLine).join(''):'<button class="ws-link site-add-cost">Link a billing scope</button>'}
+          ${site.costs.length?'<small>Costs update daily. You can update each cost manually every five minutes. Provider fees may apply.</small>':''}
+        </div>${message}`;
+      function sync(action,kind) {
+        run(card,async()=>{
+          const result=await call(action,{id:site.id,...(kind?{kind}:{})});
+          if (stopped) return;
+          sites=sites.map(s=>s.id===site.id ? result.site : s);
+          changed();
+        });
+      }
+      card.querySelector('.site-check').onclick=()=>sync('check');
+      for (const btn of card.querySelectorAll('[data-cost]')) btn.onclick=()=>sync('cost',btn.dataset.cost);
+      card.querySelector('.site-edit').onclick=()=>editor(site);
+      card.querySelector('.site-users').onclick=()=>dir ? users(site) : editor(site,'directory');
+      const link=card.querySelector('.site-add-cost');
+      if (link) link.onclick=()=>editor(site,'costs');
+      card.querySelector('.site-remove').onclick=()=>confirmRemove(site);
+      list.append(card);
+    }
+    ageReadings();
+  }
+
+  function confirmRemove(site) {
+    display(dialog,'Remove website?',`
+      <p>Remove <strong>${text(site.domain)}</strong> and stop its checks? Shared cloud connections and Cognito users will remain unchanged.</p>
+      <div class="site-actions">${close}<button id="site-confirm" class="btn small ws-danger">Remove website</button></div>`);
+    $('#site-confirm').onclick=()=>run(dialog,async()=>{
+      await call('remove',{id:site.id});
+      sites=sites.filter(s=>s.id!==site.id);
+      dialog.close();
+      changed();
+    });
+  }
+
+  function users(site) {
+    const {poolName,poolId}=site.directory;
+    display(dialog,'Cognito users',`
+      <p><strong>${text(poolName || poolId)}</strong> · ${text(site.domain)}</p>
+      <p>All accounts in this pool are included, even if another website uses the same pool.</p>
+      <div class="site-user-filter">
+        <label>Show on this page<select id="site-user-filter"><option value="all">All users</option><option value="disabled">Disabled users</option></select></label>
+        <span role="status" id="site-user-count"></span>
+      </div>
+      <ul id="site-user-list"></ul>
+      <div class="site-actions">
+        <button id="site-users-prev" class="ws-link">Previous</button>
+        <button id="site-users-next" class="ws-link">Next</button>
+        ${close}
+      </div>`);
+    const container=$('#site-user-list'), filter=$('#site-user-filter');
+    const prev=$('#site-users-prev'), next=$('#site-users-next'), count=$('#site-user-count');
+    const cursors=[null];
+    let rows=[], page=0;
+    function draw() {
+      const shown=rows.filter(user=>filter.value==='all' || !user.enabled);
+      count.textContent=`Page ${page+1} · ${shown.length} of ${rows.length} shown`;
+      container.innerHTML=shown.map(user=>`<li>
+        <div><strong>${text(user.email || user.username)}</strong>
+          ${user.email && user.username !== user.email ? `<small>${text(user.username)}</small>` : ''}
+          <small>${text(user.status)}${user.email ? user.emailVerified?' · Verified email':' · Unverified email':''}</small>
+          <small>Created ${text(date(user.createdAt))}</small></div>
+        <span class="status ${user.enabled?'green':'slate'}">${user.enabled?'Enabled':'Disabled'}</span>
+      </li>`).join('') || '<li>No matching users on this page.</li>';
+      prev.disabled=!page;
+      next.disabled=!cursors[page+1];
+    }
+    async function load(target) {
+      prev.disabled=next.disabled=filter.disabled=true;
+      count.textContent='Loading users…';
+      const warning=dialog.querySelector('.ws-error');
+      warning.textContent='';
+      try {
+        const cursor=cursors[target];
+        const result=await call('users',{id:site.id,...(cursor?{cursor}:{})});
+        if (stopped || !dialog.open || !container.isConnected) return;
+        rows=result.users;
+        page=target;
+        cursors[page+1]=result.cursor;
+        filter.disabled=false;
+        draw();
+        dialog.scrollTop=0;
+      } catch (err) {
+        if (!container.isConnected || stopped) return;
+        draw();
+        filter.disabled=false;
+        warning.textContent=errorText(err);
+      }
+    }
+    filter.onchange=draw;
+    prev.onclick=()=>load(page-1);
+    next.onclick=()=>load(page+1);
+    load(0);
+  }
+
+  const scopeFields={
+    aws:[['tagKey','Tag key'],['tagValue','Tag value']],
+    azure:[['resourceGroup','Resource group']],
+    gcp:[['projectId','Project ID']]
+  };
+  const scopeHelp={
+    aws:'Use an activated AWS cost allocation tag. Only costs matching this account and exact tag are included.',
+    azure:'Use the resource group where you granted Cost Management Reader access.',
+    gcp:'Use the project ID as it appears in your BigQuery billing export.'
+  };
+  const spec = {
+    tagKey:'required maxlength="128"',tagValue:'required maxlength="256"',resourceGroup:'required maxlength="90"',
+    projectId:'required maxlength="30"'
+  };
+
+  // Rebuild only the connection selectors so a new link can be added mid-form.
+  function syncLinks(site) {
+    const form=$('#site-form');
+    if (!form) return;
+    const aws=$('#site-first-aws'), pending=links.find(l=>l.kind==='aws' && l.pending);
+    aws.hidden=links.some(l=>l.kind==='aws' && !l.pending);
+    aws.textContent=pending?'Finish AWS setup':'Connect AWS';
+    aws.onclick=()=>linkForm('aws',pending);
+    for (const key of ['directory',...providers]) {
+      const select=field(form,key), directory=key==='directory';
+      const active=links.filter(l=>!l.pending && (directory ? l.kind==='aws' && l.cognito : l.kind===key && (key!=='aws' || l.billing)));
+      const prior=directory ? site?.directory : site?.costs?.find(cost=>cost.kind===key);
+      const value=prior?.linkId || select.value;
+      select.replaceChildren(new Option(active.length ? 'None' : 'No matching connection',''),
+        ...active.map(l=>new Option(l.name,l.id)));
+      if (active.some(l=>l.id===value)) select.value=value;
+      const group=form.querySelector('[data-fields="'+key+'"]');
+      group.hidden=group.disabled=!select.value;
+      select.onchange=()=>{
+        group.hidden=group.disabled=!select.value;
+        if (directory) resetPool(form);
+      };
+      if (directory && select.value!==value) resetPool(form);
+    }
+  }
+
+  function resetPool(form) {
+    field(form,'pool').replaceChildren(new Option('Choose a pool',''));
+    field(form,'manualPool').value='';
+    $('#site-pool-note').textContent='';
+  }
+
+  function editor(site=null,focus='') {
+    const assigned=site?.directory;
+    const immutable='required maxlength="80"'+(site?' readonly':'');
+    display(dialog,site?'Edit website':'Add website',`
+      <form id="site-form">
+        ${input('domain','Domain','', 'required maxlength="253" spellcheck="false"'+(site?' readonly':''))}
+        <small>${site?'To change the domain, name or client, remove this website and add it again.':'Enter a public hostname without a path. HTTPS checks start when you save.'}</small>
+        <div class="site-pair">
+          ${input('name','Website name',site?.name,immutable)}
+          ${input('client','Client (optional)',site?.client,'maxlength="80" list="site-client-list"'+(site?' readonly':''))}
+          <datalist id="site-client-list">${clients.filter(Boolean).map(c=>option(c,c)).join('')}</datalist>
+        </div>
+        <div class="site-tip"><span>Use one AWS connection across websites for Cognito and costs.</span>
+          <div class="site-link-actions">
+            <button id="site-first-aws" type="button" class="ws-link"></button>
+            <button id="site-open-links" type="button" class="ws-link">All connections ${icon('ArrowRight',15)}</button>
+          </div></div>
+        <details id="site-directory" ${assigned || focus==='directory'?'open':''}>
+          <summary>Cognito users (optional)</summary>
+          <label>AWS connection<select name="directory"></select></label>
+          <fieldset data-fields="directory">
+            <div class="site-pair">
+              ${input('region','AWS region',assigned?.poolId?.split('_')[0] || 'ca-central-1','maxlength="30"')}
+              <button type="button" class="btn light small" id="site-load-pools">Load pools</button>
+            </div>
+            <small id="site-pool-note" role="status"></small>
+            <label>User pool<select name="pool"><option value="">Choose a pool</option></select></label>
+            ${input('manualPool','Or enter a user pool ID','','maxlength="128"')}
+            <small>Anyone viewing this directory sees users of the entire pool, including accounts for other sites sharing it.</small>
+          </fieldset>
+        </details>
+        <details id="site-costs" ${site?.costs.length || focus==='costs'?'open':''}>
+          <summary>Cloud costs (optional)</summary>
+          <small>Use a distinct billing scope per website. Monthly budgets use the provider’s billing currency. AWS and BigQuery queries may incur fees.</small>
+          ${providers.map(kind=>{
+            const cost=site?.costs.find(c=>c.kind===kind);
+            return `<label>${labels[kind]} connection<select name="${kind}"></select></label>
+              <fieldset data-fields="${kind}">
+                <small>${scopeHelp[kind]}</small>
+                ${scopeFields[kind].map(([key,label])=>input(key,label,cost?.[key],spec[key])).join('')}
+                ${input(kind+'Budget','Monthly budget (optional)',cost?.budget,'min="0.01" step="0.01"','number')}
+              </fieldset>`;
+          }).join('')}
+        </details>
+        <div class="site-actions">${close}<button id="site-save" class="btn purple small">${site?'Save changes':'Save website'}</button></div>
+      </form>`);
+    const form=$('#site-form'), pool=field(form,'pool'), region=field(form,'region'), manual=field(form,'manualPool');
+    const domain=field(form,'domain'), name=field(form,'name');
+    domain.value=site?.domain || '';
+    field(form,'client').value=site?.client ?? client ?? '';
+    if (!site) {
+      domain.onchange=()=>{
+        domain.value=domain.value.trim().replace(/^https:\/\//i,'').replace(/\/$/,'').toLowerCase();
+        if (!name.value.trim()) name.value=domain.value.slice(0,80);
+      };
+    }
+    syncLinks(site);
+    if (assigned) pool.add(new Option(assigned.poolName || assigned.poolId,assigned.poolId,true,true));
+    $('#site-open-links').onclick=connections;
+    region.oninput=()=>resetPool(form);
+    pool.onchange=()=>{if(pool.value) manual.value='';};
+    manual.oninput=()=>{if(manual.value) pool.value='';};
+    $('#site-load-pools').onclick=async event=>{
+      const button=event.currentTarget, note=$('#site-pool-note');
+      const id=read(form,'directory'), where=read(form,'region');
+      if (!where) {note.textContent='Enter an AWS region.';return;}
+      note.textContent='Loading pools…';
+      button.disabled=true;
+      try {
+        const {pools}=await call('pools',{id,region:where});
+        if (!form.isConnected || id!==read(form,'directory') || where!==read(form,'region')) return;
+        const prior=pool.value;
+        pool.replaceChildren(new Option('Choose a pool',''),...pools.map(p=>new Option(p.name+' · '+p.id,p.id)));
+        for (const [index,p] of pools.entries()) pool.options[index+1].dataset.name=p.name;
+        if (pools.some(p=>p.id===prior)) pool.value=prior;
+        note.textContent=pools.length?'Select the pool used by this website.':'No pools found in this region.';
+      } catch (err) {note.textContent=errorText(err);}
+      finally {button.disabled=false;}
+    };
+    form.addEventListener('invalid',e=>{const group=e.target.closest('details');if(group) group.open=true;},true);
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const linkId=read(form,'directory'), poolId=manual.value.trim() || pool.value;
+      if (linkId && !poolId) {
+        $('#site-directory').open=true;
+        $('#site-pool-note').textContent='Select a pool or enter its ID.';
+        pool.focus();
+        return;
+      }
+      const directory=linkId ? {linkId,poolId,poolName:pool.selectedOptions[0]?.dataset.name ||
+        (poolId===assigned?.poolId ? assigned.poolName : poolId)} : null;
+      const costs=providers.filter(kind=>read(form,kind)).map(kind=>{
+        const budget=read(form,kind+'Budget');
+        const scope=Object.fromEntries(scopeFields[kind].map(([key])=>[key,read(form,key)]));
+        return {kind,linkId:read(form,kind),...scope,...(budget?{budget:Number(budget)}:{})};
+      });
+      const data={...(site ? {id:site.id}:{}),domain:read(form,'domain'),name:read(form,'name'),client:read(form,'client'),directory,costs};
+      run(dialog,async()=>{
+        const result=await call('save',data);
+        sites=[result.site,...sites.filter(s=>s.id!==result.site.id)];
+        dialog.close();
+        changed();
+      });
+    };
+    if (focus) $('#site-'+focus).scrollIntoView({block:'nearest'});
+    else if (!site) domain.focus();
+  }
+
+  function connections() {
+    display(setup,'Website connections',`
+      <p>Reuse one connection across multiple websites. These permissions are separate from virtual machine monitoring.</p>
+      <div class="site-provider-buttons">${providers.map(kind=>`
+        <button id="site-link-${kind}" data-provider="${kind}" class="btn light small">${icon('Plus',16)} ${labels[kind]}</button>`).join('')}</div>
+      <div id="site-link-list"></div><div class="site-actions">${close}</div>`);
+    for (const btn of setup.querySelectorAll('[data-provider]')) btn.onclick=()=>linkForm(btn.dataset.provider);
+    const host=$('#site-link-list');
+    if (!links.length) host.innerHTML='<p>Select a provider to set up your first connection.</p>';
+    for (const link of links) {
+      const row=document.createElement('article');
+      row.className='site-link';
+      row.dataset.id=link.id;
+      const usage=sites.filter(s=>s.directory?.linkId===link.id || s.costs.some(c=>c.linkId===link.id)).length;
+      const permissions=link.kind==='aws'
+        ? [link.cognito?'Cognito':'',link.billing?'Costs':''].filter(Boolean).join(' + ') : 'Costs';
+      row.innerHTML=`<div><strong>${text(link.name)}</strong><small>${labels[link.kind]} · ${permissions} · ${link.pending?'Setup pending':usage+' '+(usage===1?'website':'websites')}</small></div>
+        <button class="ws-link site-link-manage">${link.pending?'Finish setup':'Manage'}</button>
+        <button class="ws-link ws-remove site-link-remove" ${usage?'disabled title="Unassign this connection from all websites first"':''}>Remove</button>`;
+      row.querySelector('.site-link-manage').onclick=()=>linkForm(link.kind,link);
+      row.querySelector('.site-link-remove').onclick=()=>{
+        display(setup,'Remove connection?',`
+          <p>Disconnect <strong>${text(link.name)}</strong> and delete its saved settings. ${link.kind==='aws'?'Delete the corresponding role stack in the AWS account to retire its trust.':'Revoke the credential in your provider account as well.'}</p>
+          <div class="site-actions"><button id="site-link-back" class="btn light small">Cancel</button>
+            <button id="site-link-confirm" class="btn ws-danger small">Remove connection</button></div>`);
+        $('#site-link-back').onclick=connections;
+        $('#site-link-confirm').onclick=()=>run(setup,async()=>{
+          await call('unlink',{id:link.id});
+          links=links.filter(item=>item.id!==link.id);
+          if (stopped) return;
+          connections();
+          changed();
+        });
+      };
+      host.append(row);
+    }
+  }
+
+  function awsSetup(link) {
+    if (!link) return `
+      ${input('account','AWS account ID','','required inputmode="numeric" pattern="[0-9]{12}" maxlength="12"')}
+      <p>Choose the read-only permissions this connection needs.</p>
+      <label class="site-choice"><input type="checkbox" name="cognito"> Cognito user directory</label>
+      <small>The role can list pools and users across this account. Each user request uses a session restricted to the website’s selected pool.</small>
+      <label class="site-choice"><input type="checkbox" name="billing"> Cost Explorer</label>
+      <small>The role can read cost and usage data. Website queries filter by account and activated cost allocation tag. AWS may charge for each query.</small>`;
+    return `
+      <div class="site-tip"><div>Account ${text(link.account)} · ${[link.cognito?'Cognito':'',link.billing?'Cost Explorer':''].filter(Boolean).join(' + ')}
+        <small>Role ARN</small><code>${text(link.roleArn)}</code>
+        <small>External ID</small><code>${text(link.externalId)}</code></div></div>
+      <p>Download and review the template. In the target account, create a stack in
+        <a href="https://console.aws.amazon.com/cloudformation/home" target="_blank" rel="noopener noreferrer">AWS CloudFormation</a>.
+        Upload the template and acknowledge the named IAM role. Once the stack is ready, connect the account here.</p>
+      <button class="btn light small" id="site-link-download" type="button">${icon('Download',16)} Download template</button>
+      <small>One role can serve all your websites. To change its account or permissions, create another connection.</small>`;
+  }
+
+  function linkForm(kind,link=null) {
+    const fixed='required '+(link?'readonly':'');
+    const uuid=' maxlength="36" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"';
+    const body=kind==='aws' ? awsSetup(link) : kind==='azure' ? `
+      <p>Register a dedicated app in Microsoft Entra. Grant it <strong>Cost Management Reader</strong> on each resource group you want to monitor. Keep access scoped to those groups.</p>
+      ${input('tenantId','Directory (tenant) ID',link?.tenantId,fixed+uuid)}
+      ${input('subscriptionId','Subscription ID',link?.subscriptionId,fixed+uuid)}
+      ${input('clientId','Application (client) ID',link?.clientId,'required'+uuid)}
+      ${input('secret',link?'New client secret (optional)':'Client secret value','',(link?'':'required ')+'minlength="8" maxlength="512"','password')}
+      ${link?'<small>A new application ID requires a new client secret.</small>':''}` : `
+      <p>Enable the BigQuery API and standard Cloud Billing export. Give a dedicated service account <strong>BigQuery Job User</strong> on the billing project and <strong>BigQuery Data Viewer</strong> on the export table.</p>
+      <small>Each query is capped at 1 GiB and may incur charges.</small>
+      ${input('billingProject','Billing project ID',link?.billingProject,fixed+' maxlength="30"')}
+      ${input('dataset','Dataset',link?.dataset,fixed+' pattern="[A-Za-z0-9_]+" maxlength="1024"')}
+      ${input('table','Standard export table name only',link?.table,fixed+' pattern="[A-Za-z0-9_]+" maxlength="1024"')}
+      <label>Service account JSON key ${link?'(optional)':''}<input type="file" name="keyFile" accept=".json,application/json" ${link?'':'required'}></label>
+      ${link?`<small>Current service account · ${text(link.serviceAccount)}</small>`:''}`;
+    display(setup,(link?'Manage ':'Connect ')+labels[kind],`<form id="site-link-form">
+      ${input('name','Connection name',link?.name,fixed+' maxlength="80"')}
+      ${body}
+      <div class="site-actions">
+        <button type="button" id="site-link-back" class="ws-link">Back</button>
+        <button id="site-link-save" class="btn purple small">${kind==='aws' && !link?'Prepare role':link && !link.pending?'Save and verify':'Connect account'}</button>
+      </div></form>`);
+    $('#site-link-back').onclick=connections;
+    if (kind==='aws' && link) $('#site-link-download').onclick=()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(link.template,null,2)],{type:'application/json'}));
+      const a=document.createElement('a');
+      a.href=url;
+      a.download='OfficeAndCloud-Websites.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    };
+    const form=$('#site-link-form');
+    form.onsubmit=event=>{
+      event.preventDefault();
+      run(setup,async()=>{
+        const request=link ? {id:link.id} : {kind,name:read(form,'name')};
+        if (kind==='aws' && !link) {
+          request.account=read(form,'account');
+          request.billing=field(form,'billing').checked;
+          request.cognito=field(form,'cognito').checked;
+          if (!request.billing && !request.cognito) throw new Error('Choose Cognito, Cost Explorer or both.');
+        } else if (kind==='azure') {
+          for (const key of ['tenantId','subscriptionId','clientId']) request[key]=read(form,key);
+          const secret=read(form,'secret');
+          field(form,'secret').value='';
+          if (secret) request.secret=secret;
+          else if (request.clientId.toLowerCase()!==link?.clientId) throw new Error('Enter a secret for this application.');
+        } else if (kind==='gcp') {
+          for (const key of ['billingProject','dataset','table']) request[key]=read(form,key);
+          const file=field(form,'keyFile').files[0];
+          field(form,'keyFile').value='';
+          if (file) {
+            if (file.size>16384) throw new Error('Choose a service account JSON file up to 16 KB.');
+            let key;
+            try { key=JSON.parse(await file.text()); } catch { throw new Error('Choose a valid JSON file.'); }
+            if (key?.type!=='service_account' || typeof key.client_email!=='string' || !key.private_key?.startsWith?.('-----BEGIN PRIVATE KEY-----')) {
+              throw new Error('Choose a Google Cloud service account key.');
+            }
+            request.serviceAccount=key.client_email;
+            request.privateKey=key.private_key;
+          }
+        }
+        if (stopped) return;
+        const result=await call(kind==='aws' && !link?'prepare':'connect',request);
+        if (stopped) return;
+        const updated=result.link;
+        links=[updated,...links.filter(l=>l.id!==updated.id)];
+        if (updated.pending) linkForm(kind,updated);
+        else connections();
+        changed();
+      });
+    };
+  }
+
+  $('#site-add').onclick=()=>editor();
+  $('#site-connections').onclick=connections;
+  return {
+    update,
+    dispose() {
+      stopped=true;
+      clearTimeout(expiryTimer);
+      ++generation;
+      root.replaceChildren();
+    }
+  };
+};
