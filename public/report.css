@@ -1,0 +1,99 @@
+.mr-page {
+  padding: clamp(20px, 4.8%, 36px);
+  background: #fff;
+  color: #141933;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.mr-mast, .mr-heading, .mr-key, .mr-key span, .mr-dates div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mr-mast {
+  border-bottom: 1px solid #e1e4f1;
+  padding-bottom: 15px;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #59627b;
+}
+.mr-mast strong { color: #693ee7; font-size: 17px; letter-spacing: -.04em }
+.mr-mast span, .mr-resolved, .mr-events time { white-space: nowrap }
+.mr-title {
+  margin: 22px 0 3px;
+  color: #141933;
+  font-size: clamp(23px, 5cqi, 32px);
+  font-weight: 700;
+  letter-spacing: -.046em;
+  line-height: 1.15;
+}
+.mr-for, .mr-note, .mr-events, .mr-foot { color: #59627b }
+.mr-for strong, .mr-events strong { font-weight: 620; color: #141933 }
+.mr-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 20px;
+  padding: 17px 0;
+  border-radius: 12px;
+  background: #f5f4ff;
+}
+.mr-metrics div { padding: 0 10%; display: flex; flex-direction: column; justify-content: space-between }
+.mr-metrics div + div { border-left: 1px solid #dcd9f3 }
+.mr-metrics dt { font-size: 12px; font-weight: 520; color: #494c70 }
+.mr-metrics dd { margin: 3px 0 0; font-size: clamp(17px, 4.3cqi, 28px); line-height: 1.2; letter-spacing: -.045em; font-weight: 675 }
+.mr-heading { margin: 26px 0 12px; flex-wrap: wrap; gap: 7px }
+.mr-heading h3 { font-size: 16px; letter-spacing: -.03em; font-weight: 660; line-height: 1.3; color: #141933 }
+.mr-key { gap: 12px; font-size: 11px; color: #59627b }
+.mr-key span { gap: 5px }
+.mr-key i { display: block; width: 8px; height: 8px; border-radius: 50% }
+.mr-ok { background: #0aa589 }
+.mr-issue { background: #f69b2e }
+.mr-series {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  align-items: center;
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 530;
+}
+.mr-days { display: grid; grid-template-columns: repeat(30, 1fr); gap: clamp(2px, .5cqi, 4px) }
+.mr-days i { height: 17px; border-radius: 3px }
+.mr-dates { margin-top: 4px; color: #6a7185; font-size: 10px; font-weight: 450 }
+.mr-resolved {
+  padding: 3px 9px;
+  border-radius: 12px;
+  color: #00725f;
+  background: #e0f8f1;
+  font-size: 11px;
+  font-weight: 620;
+}
+.mr-note { margin: -5px 0 12px; font-size: 12px }
+.mr-events { list-style: none; padding: 0; font-size: 12px }
+.mr-events li { display: grid; grid-template-columns: 70px 1fr; border-top: 1px solid #e8e9f2; padding: 10px 0; break-inside: avoid }
+.mr-events time { color: #5b3ec4; font-weight: 600 }
+.mr-events p { margin-top: 2px }
+.mr-foot { border-top: 1px solid #e8e9f2; padding-top: 12px; font-size: 11px }
+@container (max-width: 480px) {
+  .mr-metrics { padding: 0 13px }
+  .mr-metrics div { flex-direction: row; align-items: center; padding: 9px 0; gap: 5px; grid-column: 1 / -1 }
+  .mr-metrics div + div { border: 0; border-top: 1px solid #dcd9f3 }
+  .mr-metrics dd { margin: 0 }
+  .mr-series { grid-template-columns: 84px 1fr; font-size: 11px }
+  .mr-days i { height: 14px; border-radius: 2px }
+  .mr-events li { grid-template-columns: 54px 1fr }
+  .mr-heading { margin-top: 21px }
+  .mr-dates { font-size: 10px }
+}
+@media print {
+  .mr-page {
+    padding: 6mm;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

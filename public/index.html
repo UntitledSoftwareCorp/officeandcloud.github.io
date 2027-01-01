@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://2lsux83cyk.execute-api.ca-central-1.amazonaws.com; form-action 'none'">
+  <meta name="theme-color" content="#ffffff">
+  <title>Office &amp; Cloud — Simple monitoring for IT teams and MSPs</title>
+  <link rel="canonical" href="https://officeandcloud.com/">
+  <meta name="description" content="Try the Office &amp; Cloud interactive preview. Explore uptime, grouped alerts, backups, Microsoft 365 and client reports using sample data.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Office &amp; Cloud">
+  <meta property="og:title" content="Office &amp; Cloud — All your IT. One dashboard.">
+  <meta property="og:description" content="Explore the monitoring dashboard for IT teams and MSPs with sample data. Check uptime, investigate alerts and try a branded monthly report.">
+  <meta property="og:url" content="https://officeandcloud.com/">
+  <meta property="og:image" content="https://officeandcloud.com/assets/sky.png">
+  <meta property="og:image:alt" content="Clouds in a blue and lavender sky">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icon-light-64.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="report.css">
+  <script defer src="icons.js"></script>
+  <script defer src="report.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header" id="top">
+  <div class="wrap nav-bar">
+    <a class="logo" href="#top"><img src="assets/cloudcase-logo-for-light.svg" width="1371" height="264" alt="Office &amp; Cloud home"></a>
+    <nav id="nav" aria-label="Main">
+      <div class="dropdown">
+        <button aria-expanded="false" aria-controls="platform-menu">Platform <i data-i="ChevronDown"></i></button>
+        <div class="dropdown-menu" id="platform-menu" hidden></div>
+      </div>
+      <div class="dropdown">
+        <button aria-expanded="false" aria-controls="solutions-menu">Solutions <i data-i="ChevronDown"></i></button>
+        <div class="dropdown-menu" id="solutions-menu" hidden>
+          <a href="#solutions" data-team="it"><i data-i="Building2"></i>IT departments</a>
+          <a href="#solutions" data-team="msp"><i data-i="UsersRound"></i>Managed service providers</a>
+        </div>
+      </div>
+      <button data-report>Reports</button>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="btn purple small" data-open="overview">Try the demo <i data-i="ArrowUpRight"></i></button>
+      <button class="mobile-menu icon-button" aria-expanded="false" aria-controls="nav" aria-label="Toggle menu"><i data-i="Menu"></i></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-heading">
+    <div class="intro wrap">
+      <div class="eyebrow"><i data-i="Activity"></i> Interactive preview for IT teams &amp; MSPs</div>
+      <h1 id="hero-heading">All your IT. <span>One dashboard.</span></h1>
+      <p>Monitor uptime, backups and Microsoft 365 across every site and client.<br> Get clear alerts before users report a problem.</p>
+      <div class="actions">
+        <button class="btn purple" data-open="overview">Explore dashboard <i data-i="ArrowRight"></i></button>
+        <button class="btn light" data-report><i data-i="FileText"></i> View sample report</button>
+      </div>
+    </div>
+    <div class="preview-frame" id="preview">
+      <div id="dashboard" aria-label="Interactive dashboard with example data" role="region"></div>
+    </div>
+  </section>
+  <section class="features wrap" id="platform" aria-labelledby="features-title">
+    <div class="section-label">The platform</div>
+    <h2 id="features-title">See what needs attention.</h2>
+    <div id="feature-list"></div>
+  </section>
+  <section class="solutions" id="solutions" aria-labelledby="solution-title">
+    <div class="wrap solution-row">
+      <div class="solution-copy">
+        <div class="switch" role="group" aria-label="Team type">
+          <button data-team="it" aria-pressed="true">IT departments</button>
+          <button data-team="msp" aria-pressed="false">MSPs</button>
+        </div>
+        <div id="scenario" aria-live="polite"></div>
+      </div>
+      <div class="example" id="example"></div>
+    </div>
+  </section>
+  <section id="faq" class="wrap" aria-labelledby="faq-title">
+    <div><div class="section-label">FAQ</div><h2 id="faq-title">Common questions</h2></div>
+    <div id="questions">
+      <details>
+        <summary>What can I monitor?</summary>
+        <p>Track internet connections, network devices, servers and websites alongside backup jobs and Microsoft 365. The overview brings alerts from all of them into a single queue.</p>
+      </details>
+      <details>
+        <summary>How does Office &amp; Cloud reduce alert noise?</summary>
+        <p>When a gateway goes offline, the devices behind it can appear offline too. Office &amp; Cloud groups related checks into one incident, so you can investigate the connection first.</p>
+        <button class="text-link" data-open="alerts">See grouped alerts <i data-i="ArrowRight"></i></button>
+      </details>
+      <details>
+        <summary>Can I switch between clients?</summary>
+        <p>Yes. Use the client selector in the dashboard to move from a combined overview to a single client. Monitors, backups, cloud services and reports follow your selection.</p>
+      </details>
+      <details>
+        <summary>What does the monthly report include?</summary>
+        <p>Share uptime, incidents, backup results and Microsoft 365 health with clients or management. Choose a client, add your company name and print the report or save it as a PDF.</p>
+        <button class="text-link" data-report>Open sample report <i data-i="ArrowRight"></i></button>
+      </details>
+      <details>
+        <summary>Do I need an account to try the demo?</summary>
+        <p>No. The interactive demo uses sample data. You can explore each view and acknowledge alerts without connecting devices or making changes to a live system.</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="end-cta">
+      <h2>See it in action.</h2>
+      <button class="btn light" data-open="overview">Try the demo <i data-i="ArrowRight"></i></button>
+    </div>
+    <div class="bottom">
+      <a href="#top" class="logo"><img src="assets/cloudcase-logo-for-dark.svg" width="1371" height="264" alt="Office &amp; Cloud home"></a>
+      <span>© 2027 Office &amp; Cloud</span>
+      <a href="#platform">Platform</a><a href="#solutions">Solutions</a><button data-report>Reports</button><a href="#faq">FAQ</a>
+    </div>
+  </div>
+</footer>
+<dialog id="demo" aria-labelledby="demo-title">
+  <div class="modal-head">
+    <strong id="demo-title">Interactive demo</strong><span>Sample data</span>
+    <button class="text-link" id="reset"><i data-i="RefreshCw"></i> Reset</button>
+    <button class="icon-button" data-close aria-label="Close demo" autofocus><i data-i="X"></i></button>
+  </div>
+  <div id="demo-slot"></div>
+</dialog>
+<dialog id="detail" aria-labelledby="detail-heading"></dialog>
+<dialog id="report" aria-label="Monthly IT health report">
+  <div class="modal-head">
+    <strong>Sample report</strong>
+    <button class="btn small purple" id="print"><i data-i="Printer"></i> Print / Save PDF</button>
+    <button class="icon-button" data-close aria-label="Close report" autofocus><i data-i="X"></i></button>
+  </div>
+  <div class="report-options">
+    <label>Prepared for<select id="report-client"></select></label>
+    <label>Your company name<input id="brand" type="text" value="Office &amp; Cloud" autocomplete="off" maxlength="40"></label>
+  </div>
+  <div id="report-body"></div>
+</dialog>
+</body>
+</html>

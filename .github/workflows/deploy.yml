@@ -1,0 +1,51 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check required files and production domain
+        working-directory: public
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in index.html 404.html CNAME app.js icons.js report.js styles.css report.css \
+            assets/Inter.woff2 assets/Inter-LICENSE.txt assets/Lucide-LICENSE.txt \
+            assets/cloudcase-logo-for-light.svg assets/cloudcase-logo-for-dark.svg \
+            assets/sky.png assets/icon-light-64.png; do
+            test -s "$file" || { echo "::error::Missing or empty public/$file"; exit 1; }
+          done
+          test "$(tr -d '\r' < CNAME)" = 'officeandcloud.com'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
