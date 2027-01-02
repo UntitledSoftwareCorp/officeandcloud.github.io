@@ -142,13 +142,15 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
           </button>
           <div class="ia-heading">
             <h2 class="ws-vm-heading">Monitor virtual machines</h2>
-            <button class="ws-link" id="ws-aws-connections">${icon('CloudCog',16)} Manage AWS connections</button>
           </div>
           <div class="ws-provider-picker">
             ${Object.entries(providers).map(([key,p]) => `
-              <button id="ws-${key}-connect" class="ws-panel" data-connect="${key}" aria-label="Connect ${p.name}">
-                ${icon(p.icon,22)}<span>Connect ${p.name}<small>${p.scope}</small></span>${icon('Plus')}
-              </button>`).join('')}
+              <div class="ia-provider">
+                <button id="ws-${key}-connect" class="ws-panel" data-connect="${key}" aria-label="Connect ${p.name}">
+                  ${icon(p.icon,22)}<span>Connect ${p.name}<small>${p.scope}</small></span>${icon('Plus')}
+                </button>
+                <button class="ws-link ia-manage" id="ws-${key}-connections">Manage ${p.name} connections</button>
+              </div>`).join('')}
           </div>
           <p id="ws-infra-limit" class="ws-error" hidden>The 50 monitor limit has been reached.</p>
           <p class="ws-vm-intro">Office &amp; Cloud checks virtual machines every 15 minutes.</p>
@@ -852,7 +854,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
 
   function confirmRemoval(monitor) {
     openDialog('Remove monitor?', `
-      <p>Removing <strong dir="auto"></strong> ${monitor.managedSite ? 'stops HTTPS checks and removes its website settings. Shared cloud connections remain available.' : monitor.kind==='aws' ? 'stops EC2 checks for this monitor. Shared AWS connections remain available.' : managedKind(monitor.kind) ? 'disconnects this monitor and deletes any saved credentials.' : 'disables its check-in token.'} Past reports may still include its recorded checks.</p>
+      <p>Removing <strong dir="auto"></strong> ${monitor.managedSite ? 'stops HTTPS checks and removes its website settings. Shared cloud connections remain available.' : infrastructureKind(monitor.kind) ? 'stops VM checks for this monitor. Shared '+providers[monitor.kind].name+' connections remain available. Any dedicated credentials saved for this monitor are removed.' : managedKind(monitor.kind) ? 'disconnects this monitor and deletes any saved credentials.' : 'disables its check-in token.'} Past reports may still include its recorded checks.</p>
       <div class="ws-buttons"><button class="btn light small" data-close>Cancel</button>
         <button class="btn small ws-danger" id="ws-confirm">Remove monitor</button></div>`);
     modal.querySelector('strong').textContent = monitor.name;
@@ -895,7 +897,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     if (writing) return;
     window.setupCloud({root, api, refresh:reload, client:monitor?.client ?? selectedClient() ?? '', monitor, provider, accountsOnly});
   }
-  $('#ws-aws-connections').onclick = () => connectCloud('aws', null, true);
+  for (const kind of Object.keys(providers)) {
+    $('#ws-'+kind+'-connections').onclick = () => connectCloud(kind, null, true);
+  }
   for (const button of root.querySelectorAll('[data-connect]')) {
     button.onclick = () => connectCloud(button.dataset.connect);
   }

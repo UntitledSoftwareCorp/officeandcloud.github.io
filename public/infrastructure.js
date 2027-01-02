@@ -9,10 +9,13 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   const dialog=document.createElement('dialog');
   dialog.id='infra-dialog';
   dialog.setAttribute('aria-labelledby','infra-heading');
-  const accountPicker=aws?`
-    <section id="infra-aws-fields" class="ia-data" hidden>
+  const accountLabel=aws?'AWS account':azure?'Azure subscription':'Google Cloud project';
+  const scopeId=link=>aws?link.account:azure?link.subscriptionId:link.projectId;
+  const revoke=aws?'Delete its role stack in AWS':azure?'Remove its role assignments in Azure':'Remove its IAM grants in Google Cloud';
+  const accountPicker=`
+    <section id="infra-${provider}-fields" class="ia-data ia-picker" hidden>
       <div id="infra-picker">
-        <label>AWS connection<select name="linkId"></select></label>
+        <label>${platform} connection<select name="linkId"></select></label>
         <p id="infra-scopes"></p>
         <div class="ia-actions">
           <button type="button" class="ws-link" id="infra-manage">Manage permissions</button>
@@ -21,18 +24,18 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
         </div>
       </div>
       <div id="infra-disconnect" hidden>
-        <strong>Remove this AWS connection?</strong>
+        <strong>Remove this ${platform} connection?</strong>
         <p id="infra-unlink-name"></p>
-        <p>Delete its role stack in AWS to revoke access. Earlier reports keep their recorded readings.</p>
+        <p>${revoke} to revoke access. Earlier reports keep their recorded readings.</p>
         <div class="ia-actions">
           <button type="button" class="btn light small" id="infra-keep">Cancel</button>
           <button type="button" class="btn small ws-danger" id="infra-confirm">Remove connection</button>
         </div>
       </div>
-    </section>`:'';
-  const guide=aws?`
-    <label id="infra-region">EC2 region<select name="region"></select></label>
-    <section class="ia-data" id="infra-trust" hidden>
+    </section>`;
+  // Preserve credential rotation for older, dedicated VM monitors only.
+  const legacyFields=aws?`
+    <section class="ia-data" id="infra-trust">
       <strong>Dedicated EC2 role</strong>
       <p id="infra-aws-summary"></p>
       <ol>
@@ -55,7 +58,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
     <label>Directory (tenant) ID<input required name="tenantId" autocomplete="off" spellcheck="false" maxlength="36"></label>
     <label>Subscription ID<input required name="subscriptionId" autocomplete="off" spellcheck="false" maxlength="36"></label>
     <label>Application (client) ID<input required name="clientId" autocomplete="off" spellcheck="false" maxlength="36"></label>
-    <label>Client secret value<input name="secret" type="password" autocomplete="new-password" minlength="8" maxlength="512" ${editing?'placeholder="Leave blank to keep the current secret"':'required'}></label>`:`
+    <label>Client secret value<input name="secret" type="password" autocomplete="new-password" minlength="8" maxlength="512" placeholder="Leave blank to keep the current secret"></label>`:`
     <details class="ia-data">
       <summary>Set up read-only Google Cloud access</summary>
       <ol>
@@ -65,46 +68,45 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       </ol>
     </details>
     <label>Project ID<input name="projectId" required autocomplete="off" spellcheck="false" maxlength="30" placeholder="my-project-123"></label>
-    <label>Service account JSON key<input name="keyFile" type="file" accept=".json,application/json" ${editing?'':'required'}></label>
+    <label>Service account JSON key<input name="keyFile" type="file" accept=".json,application/json"></label>
     <small id="infra-service"></small>`;
   const description=aws?'EC2 instance states and impaired status checks':azure?'VM power states and reported provisioning or health failures':'Compute Engine VM states, including repairs';
-  const title=accountsOnly?'AWS connections':aws?(editing?'Manage EC2 monitor':'Monitor EC2'):(editing?'Manage ':'Connect ')+platform;
+  const service=aws?'EC2':azure?'Azure VMs':'Compute Engine';
+  const title=accountsOnly?platform+' connections':editing?'Manage '+service+' monitor':'Monitor '+service;
   dialog.innerHTML=`
     <h2 id="infra-heading" tabindex="-1">${title}</h2>
-    <p>${accountsOnly?'Use one read-only connection per AWS account across websites and EC2 monitors.':'Check '+description+' every 15 minutes. Only aggregate counts appear in your workspace and reports.'}</p>
+    <p>${accountsOnly?'Use one read-only connection per '+accountLabel+' across websites and VM monitors.':'Check '+description+' every 15 minutes. Only aggregate counts appear in your workspace and reports.'}</p>
     <form autocomplete="off">
       ${accountPicker}
-      <section id="infra-settings" ${aws?'hidden':''}>
+      <section id="infra-settings" hidden>
         <div class="ia-grid" ${editing?'hidden':''}>
           <label>Monitor name<input name="titleField" maxlength="80"></label>
           <label>Client (optional)<input name="clientField" maxlength="80" placeholder="Company name"></label>
         </div>
-        ${guide}
+        <div id="infra-fields">${aws?'<label id="infra-region">EC2 region<select name="region"></select></label>':''}</div>
         <label><input type="checkbox" name="alertOnStopped">Alert when any VM is stopped</label>
         <small>Unhealthy machines and missed checks always raise alerts. Leave this off for machines you intentionally stop.</small>
-        <small id="infra-access-note">${aws?'Each monitor checks one region. Removing it leaves your shared AWS connection in place.':'AWS KMS encrypts the saved credential. Removing the monitor deletes its connection. Revoke the credential in the provider account too.'}</small>
+        <small id="infra-access-note">Each monitor checks one ${aws?'region':azure?'subscription':'project'}. Removing it leaves your shared ${platform} connection in place.</small>
       </section>
       <p class="ia-message" role="status" aria-live="polite"></p>
       <div class="ia-bottom">
         <button type="button" class="btn light small" id="infra-close">${accountsOnly?'Close':'Cancel'}</button>
         <button type="button" class="btn light small" id="infra-sync" hidden>Check now</button>
-        <button type="submit" class="btn purple small" id="infra-save" ${aws?'hidden':''}>${aws?'Add monitor':'Connect account'}</button>
+        <button type="submit" class="btn purple small" id="infra-save" hidden>Add monitor</button>
       </div>
     </form>`;
   root.append(dialog);
   const $=selector=>dialog.querySelector(selector);
   const form=$('form'),fields=form.elements,save=$('#infra-save'),close=$('#infra-close'),sync=$('#infra-sync');
   const warning=$('[role=status]');
-  let busy=false,draft=null,details=null;
+  let busy=false,details=null;
   fields.clientField.value=client||'';
-  fields.titleField.value=monitor?.name||({aws:'',azure:'Azure VMs',gcp:'Google Compute Engine'})[provider];
-  if(azure){
-    for(const k of ['tenantId','clientId','subscriptionId'])fields[k].pattern='[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
-  }else if(!aws)fields.projectId.pattern='[a-z][a-z0-9\\-]{4,28}[a-z0-9]';
+  fields.titleField.value=monitor?.name||'';
   function pending(value){
     busy=value;
     for(const field of form.querySelectorAll('button,input,select'))field.disabled=value;
-    if(aws&&editing)fields.linkId.disabled=fields.region.disabled=true;
+    if(editing)fields.linkId.disabled=true;
+    if(editing&&fields.region)fields.region.disabled=true;
   }
   function message(text,error=false){
     warning.textContent=text;
@@ -117,7 +119,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   }
   function finish(){
     clearSecret();
-    draft=null;details=null;
+    details=null;
     dialog.close();
     dialog.remove();
     refresh();
@@ -129,16 +131,16 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       message('This setup was interrupted. Remove the monitor and start a new connection.',true);
       return;
     }
+    $('#infra-settings').hidden=save.hidden=false;
+    $('#infra-fields').innerHTML=legacyFields;
+    $('#infra-access-note').textContent='This monitor uses a dedicated credential encrypted with AWS KMS. Remove the credential from the provider after you delete the monitor.';
     fields.alertOnStopped.checked=data.alertOnStopped===true;
     save.textContent=data.connected?'Save and check':'Connect account';
     sync.hidden=!data.connected;
     close.textContent=data.pending?'Finish later':'Close';
     if(aws){
       // Existing dedicated roles keep their original trust and region.
-      $('#infra-settings').hidden=save.hidden=false;
-      $('#infra-region').hidden=true;
       $('#infra-access-note').textContent='Only this monitor uses its role. After removal, delete the dedicated stack in AWS to revoke access.';
-      $('#infra-trust').hidden=false;
       $('#infra-aws-summary').textContent='Account '+data.account+' · '+data.region;
       $('#infra-role').textContent=data.roleArn;
       $('#infra-external').textContent=data.externalId;
@@ -153,7 +155,10 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
         setTimeout(()=>URL.revokeObjectURL(href),30000);
       };
     } else if(azure){
-      for(const k of ['tenantId','subscriptionId','clientId'])fields[k].value=data[k];
+      for(const k of ['tenantId','subscriptionId','clientId']){
+        fields[k].value=data[k];
+        fields[k].pattern='[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}';
+      }
       fields.tenantId.readOnly=fields.subscriptionId.readOnly=true;
     } else {
       fields.projectId.value=data.projectId;
@@ -162,87 +167,91 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
     }
     if(data.pending)message('The monitor is waiting for its AWS role. Finish setup within 45 minutes to avoid an overdue alert.');
   }
-  async function discard(){
-    if(busy)return;
-    if(draft&&!details?.pending){
-      pending(true);
-      try{await api('/v1/remove',{id:draft.monitor.id});}
-      catch{message('Unable to discard this draft. Try again or remove the monitor later.',true);pending(false);return;}
-    }
-    finish();
+  function discard(){
+    if(!busy)finish();
   }
-  // One connection can be used by several websites and regional monitors.
-  // Only create the monitor after AWS approval, on explicit submission.
+  // A shared monitor is created only after the provider has been linked.
   const sites=(action,data={})=>api('/v1/sites',{action,...data});
-  function awsAccounts(vm) {
+  function accounts(vm) {
     const picker=$('#infra-picker'),remove=$('#infra-disconnect'),manage=$('#infra-manage');
     const newLink=$('#infra-new'),unlink=$('#infra-unlink'),scopes=$('#infra-scopes');
     let links=[],websites=[];
     const current=()=>links.find(link=>link.id===fields.linkId.value);
-    const ready=link=>!link?.pending&&link?.regions?.length;
-    fields.region.onchange=()=>{fields.titleField.placeholder='AWS EC2 · '+fields.region.value;};
+    const ready=link=>link && !link.pending && (aws?link.regions?.length:link.vm===true);
+    const monitored=link=>!aws&&!vm&&link?.vmCount>0;
+    if(aws)fields.region.onchange=()=>{fields.titleField.placeholder='AWS EC2 · '+fields.region.value;};
     if(vm){
       fields.alertOnStopped.checked=vm.alertOnStopped;
       save.textContent='Save and check';
       close.textContent='Close';
     }
     function show() {
-      const link=current(), canMonitor=!accountsOnly&&ready(link);
+      const link=current(), canMonitor=!accountsOnly&&ready(link)&&!monitored(link);
       message('');
       picker.hidden=false;
       remove.hidden=true;
       fields.linkId.parentElement.hidden=manage.hidden=!link;
-      newLink.textContent=link?'Connect another account':'Connect AWS';
+      newLink.textContent=link?'Connect another '+(aws?'account':azure?'subscription':'project'):'Connect '+platform;
       save.hidden=$('#infra-settings').hidden=!canMonitor;
       sync.hidden=!vm||!canMonitor;
       unlink.hidden=true;
       if(!link){
-        scopes.textContent='Connect an AWS account to start monitoring.';
+        scopes.textContent='Connect '+platform+' to start monitoring.';
         return;
       }
       const usedBy=websites.filter(s=>s.directory?.linkId===link.id||s.costs.some(c=>c.linkId===link.id)).length;
       const count=link.vmCount||0;
-      const options=[link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean);
+      const options=[link.billing || (azure && !link.externalId)?'Costs':'',link.cognito?'Cognito':'',
+        aws?link.regions?.length?'EC2':'':link.vm?'Virtual machines':''].filter(Boolean);
       const status=link.pending?'Setup pending':link.replacement?'Permission change pending':'Connected';
       scopes.textContent=status+' · '+options.join(', ');
       if(accountsOnly){
         unlink.hidden=!!(usedBy||count);
         scopes.textContent+=' · '+usedBy+' website'+(usedBy===1?'':'s')+' · '+count+' VM monitor'+(count===1?'':'s');
+      }else if(monitored(link)){
+        scopes.textContent+=' · Already monitored. Open the existing VM monitor to edit its alerts.';
       }else if(!link.pending&&!canMonitor){
-        scopes.textContent+=' · Enable EC2 access to monitor virtual machines.';
+        scopes.textContent+=aws?' · Enable EC2 access to monitor virtual machines.':' · Enable virtual machines to monitor '+service+'.';
       }
       manage.textContent=link.pending?'Finish setup':link.replacement?'Resume permission change':
-        !accountsOnly&&!canMonitor?'Enable EC2':'Manage permissions';
+        !accountsOnly&&!ready(link)?(aws?'Enable EC2':'Enable virtual machines'):'Manage permissions';
       if(!canMonitor)return;
+      if(!aws){
+        fields.titleField.placeholder=service+' · '+scopeId(link);
+        return;
+      }
       const preferred=vm?.region||fields.region.value||'ca-central-1';
       fields.region.replaceChildren(...link.regions.map(r=>new Option(r,r)));
       if(link.regions.includes(preferred))fields.region.value=preferred;
       fields.region.onchange();
     }
     function wizard(link) {
-      window.setupAwsAccount({root,api,links,link,forVm:!accountsOnly,
+      const setup=aws?window.setupAwsAccount:window.setupProviderAccount;
+      const legacyGroups=[...new Set(websites.flatMap(site=>site.costs)
+        .filter(c=>c.kind==='azure'&&c.linkId===link?.id).map(c=>c.resourceGroup))];
+      setup({root,api,links,link,kind:provider,legacyGroups,forVm:!accountsOnly,
         onDone:connected=>load(connected.id),onCancel:saved=>load(saved?.id||fields.linkId.value)});
     }
     async function load(id,first=false) {
       if(!dialog.isConnected)return;
       pending(true);
-      message('Loading AWS connections…');
+      message('Loading '+platform+' connections…');
       try{
         const result=await sites('list');
         if(!dialog.isConnected)return;
         websites=result.sites;
-        links=result.links.filter(l=>l.kind==='aws');
-        if(vm&&!links.some(l=>l.id===vm.linkId&&ready(l)&&l.regions.includes(vm.region)))
-          throw new Error('This monitor’s AWS connection or region is unavailable.');
-        fields.linkId.replaceChildren(...links.map(l=>new Option(l.name+' · '+l.account+(l.pending?' (pending)':''),l.id)));
-        const selected=links.find(l=>l.id===(vm?.linkId||id))||links.find(ready)||links[0];
+        links=result.links.filter(l=>l.kind===provider&&scopeId(l));
+        if(vm&&!links.some(l=>l.id===vm.linkId&&ready(l)&&(!aws||l.regions.includes(vm.region))))
+          throw new Error('This monitor’s '+platform+' connection or scope is unavailable.');
+        fields.linkId.replaceChildren(...links.map(l=>new Option(l.name+' · '+scopeId(l)+(l.pending?' (pending)':''),l.id)));
+        const selected=links.find(l=>l.id===(vm?.linkId||id))||links.find(l=>ready(l)&&!monitored(l))||links[0];
         if(selected)fields.linkId.value=selected.id;
-        $('#infra-aws-fields').hidden=false;
+        $('.ia-picker').hidden=false;
         pending(false);
         show();
         if(first&&!selected&&!accountsOnly)wizard();
       }catch(e){
-        message(e.message||'Could not load AWS connections. Close and try again.',true);
+        message(e.message||'Could not load '+platform+' connections. Close and try again.',true);
         busy=false;
         close.disabled=false;
       }
@@ -252,7 +261,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
     manage.onclick=()=>wizard(current());
     unlink.onclick=()=>{
       const link=current();
-      $('#infra-unlink-name').textContent=link.name+' · '+link.account;
+      $('#infra-unlink-name').textContent=link.name+' · '+scopeId(link);
       picker.hidden=true;
       remove.hidden=false;
       $('#infra-keep').focus();
@@ -270,10 +279,8 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   async function initial() {
     pending(true);
     try{
-      if(aws){
-        const vm=editing?(await sites('vmInfo',{id:monitor.id})).vm:null;
-        if(!editing||vm)return await awsAccounts(vm);
-      }
+      const vm=editing?(await sites('vmInfo',{id:monitor.id})).vm:null;
+      if(!editing||vm)return await accounts(vm);
       const data=await api('/v1/cloud',{action:'info',id:monitor.id});
       pending(false);populate(data);
     }catch{
@@ -284,12 +291,12 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   dialog.oncancel=e=>{e.preventDefault();discard();};
   close.onclick=discard;
   dialog.showModal();
-  if(aws||editing)initial();
+  initial();
   sync.onclick=async()=>{
     if(busy)return;
     pending(true);message('Checking virtual machines…');
     try{
-      if(aws&&!details)await sites('vmSync',{id:monitor.id});
+      if(!details)await sites('vmSync',{id:monitor.id});
       else await api('/v1/cloud',{action:'sync',id:monitor.id});
       finish();
     }
@@ -301,9 +308,10 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
     const config={action:'connect',alertOnStopped:fields.alertOnStopped.checked};
     pending(true);
     try{
-      if(aws&&!details){
-        message('Checking EC2 access and collecting VM status…');
-        await sites('vmSave',{id:monitor?.id,linkId:fields.linkId.value,region:fields.region.value,
+      if(!details){
+        message('Checking '+service+' access and collecting VM status…');
+        await sites('vmSave',{id:monitor?.id,linkId:fields.linkId.value,
+          ...(aws?{region:fields.region.value}:{kind:provider}),
           name:fields.titleField.value.trim()||fields.titleField.placeholder,
           client:fields.clientField.value.trim(),alertOnStopped:config.alertOnStopped});
         finish();
@@ -331,13 +339,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       clearSecret();
       if(!dialog.isConnected)return;
       message('Checking read access and collecting VM status…');
-      if(!editing&&!draft){
-        draft=await api('/v1/monitors',{kind:provider,intervalMinutes:45,
-          name:fields.titleField.value.trim()||platform,client:fields.clientField.value.trim()});
-        fields.titleField.readOnly=fields.clientField.readOnly=true;
-      }
-      const id=monitor?.id||draft.monitor.id;
-      await api('/v1/cloud',{...config,id,token:draft?.token});
+      await api('/v1/cloud',{...config,id:monitor.id});
       finish();
     }catch(e){
       pending(false);message(e.message||'Could not connect. Check the details and try again.',true);

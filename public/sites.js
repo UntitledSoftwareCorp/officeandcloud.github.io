@@ -318,6 +318,250 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
   else edit();
 };
 
+// Azure and Google Cloud use one provider-side identity per subscription or
+// project. The browser forwards only the public IDs produced by the script.
+function providerIdentity(link) {
+  return link.externalId ? 'oac-'+link.externalId.replaceAll('-','').slice(0,20) : '';
+}
+
+window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,links=[],onDone,onCancel,forVm=false,legacyGroups=[],onLegacy}) {
+  if (!['azure','gcp'].includes(kind) || root.querySelector('#provider-account-dialog')) return;
+  const azure=kind==='azure', label=azure?'Azure':'Google Cloud', key=azure?'subscriptionId':'projectId';
+  const subject=azure?'subscription':'project';
+  const uid=/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+  const dialog=document.createElement('dialog');
+  dialog.id='provider-account-dialog';
+  dialog.setAttribute('aria-labelledby','provider-title');
+  root.append(dialog);
+  const $=selector=>dialog.querySelector(selector);
+  const live=()=>dialog.isConnected && dialog.open;
+  let active=link && !link.pending?link:null, pending=link?.pending?link:link?.replacement;
+  let saved,verified,busy=false;
+  const target=()=>({id:pending.id,externalId:pending.externalId,...(active?{replacement:true}:{})});
+  function status(message,error=false) {
+    const el=$('#provider-status');
+    el.textContent=message;
+    el.classList.toggle('ws-error',error);
+    if (error) el.scrollIntoView({block:'nearest'});
+  }
+  function close() {
+    if (busy) return;
+    dialog.close();
+    dialog.remove();
+    if (verified) onDone(verified);
+    else onCancel(saved);
+  }
+  dialog.oncancel=e=>{e.preventDefault();close();};
+  function view(title,content) {
+    dialog.innerHTML='<h2 id="provider-title" tabindex="-1"></h2>'+content;
+    $('#provider-title').textContent=title;
+    $('#provider-close').onclick=close;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
+    $('#provider-title').focus({preventScroll:true});
+  }
+  async function submit(request,message,success) {
+    if (busy) return;
+    const elements=[...dialog.querySelectorAll('button:enabled,input:enabled,textarea:enabled')];
+    busy=true;
+    elements.forEach(el=>el.disabled=true);
+    status(message);
+    try {
+      const result=await api('/v1/sites',request);
+      busy=false;
+      if (live()) success(result.link);
+    } catch (e) {
+      if (live()) status(e.message || 'Could not update this connection. Try again.',true);
+    } finally {
+      busy=false;
+      for (const el of elements) if (el.isConnected) el.disabled=false;
+    }
+  }
+  function edit() {
+    const existing=pending || active, legacy=active && !active.externalId;
+    view((existing?'Manage ':'Connect ')+label,`
+      <p>Connect this ${subject} once for websites and VM monitors. Grant read access in ${label} Cloud Shell without sharing passwords or private keys.</p>
+      <form id="provider-form" autocomplete="off">
+        <div class="aws-pair">
+          <label>${azure?'Subscription ID':'Project ID'}<input name="${key}" required spellcheck="false" maxlength="${azure?36:30}" placeholder="${azure?'Subscription GUID':'my-project-id'}"></label>
+          <label>Connection name<input name="name" maxlength="80" placeholder="Optional"></label>
+        </div>
+        <button id="provider-existing" type="button" class="ws-link" hidden>Manage existing connection</button>
+        <div class="aws-options">
+          <label><input name="billing" type="checkbox">Website costs
+            <small>${azure?'Read costs for the resource groups you specify.':'Read a standard BigQuery billing export and filter costs to this project. Queries may incur charges.'}</small></label>
+          <label><input name="vm" type="checkbox">Virtual machines
+            <small>Check ${azure?'Azure VM':'Compute Engine'} status across this ${subject}.</small></label>
+        </div>
+        <fieldset id="provider-costs" hidden disabled>
+          ${azure?`
+            <label>Resource groups<textarea name="resourceGroups" rows="3" required spellcheck="false" placeholder="One group per line"></textarea></label>
+            <small>Enter up to 20 resource groups, one per line. Keep any groups your websites already use.</small>`:`
+            <label>Billing export project ID<input name="billingProject" placeholder="Same as project above" maxlength="30" spellcheck="false"></label>
+            <label>BigQuery dataset<input name="dataset" required maxlength="1024" pattern="[A-Za-z0-9_]+" spellcheck="false"></label>
+            <label>Standard export table<input name="table" required maxlength="1024" pattern="[A-Za-z0-9_]+" placeholder="gcp_billing_export_v1_…" spellcheck="false"></label>
+            <small>Use an existing <a href="https://cloud.google.com/billing/docs/how-to/export-data-bigquery-setup" target="_blank" rel="noopener noreferrer">standard billing export</a>. Access covers the whole export table. Website queries use this project's ID.</small>`}
+        </fieldset>
+        ${active?`<small>${legacy?'Switch this connection to keyless access.':'Permission changes use a new identity.'} Keep the current access in place until verification succeeds.</small>`:''}
+        ${legacy && onLegacy && !pending?'<button type="button" class="ws-link" id="provider-legacy">Rotate existing app secret</button>':''}
+        <div id="provider-status" role="status"></div>
+        <div class="aws-actions">
+          <button type="button" class="btn light small" id="provider-close">${pending?'Finish later':active?'Close':'Cancel'}</button>
+          <button type="submit" class="btn purple small" id="provider-prepare">${active?'Review changes':'Continue'}</button>
+        </div>
+      </form>`);
+    const field=name=>$('#provider-form').elements.namedItem(name);
+    const read=name=>field(name).value.trim();
+    const id=field(key),duplicate=$('#provider-existing');
+    id.value=existing?.[key] || '';
+    field('name').value=existing?.name || '';
+    id.readOnly=field('name').readOnly=!!existing;
+    field('vm').checked=!!existing?.vm || (forVm && !pending);
+    field('billing').checked=existing ? existing.billing!==false : false;
+    if (azure) field('resourceGroups').value=(existing?.resourceGroups || legacyGroups).join('\n');
+    else for (const k of ['billingProject','dataset','table']) field(k).value=existing?.[k] || '';
+    field('billing').onchange=()=>$('#provider-costs').disabled=$('#provider-costs').hidden=!field('billing').checked;
+    field('billing').onchange();
+    if ($('#provider-legacy')) $('#provider-legacy').onclick=()=>{
+      dialog.close();
+      dialog.remove();
+      onLegacy(active);
+    };
+    id.oninput=()=>{
+      const match=!existing && links.find(l=>l.kind===kind && l[key]?.toLowerCase()===read(key).toLowerCase());
+      duplicate.hidden=!match;
+      status(match?'This '+subject+' already has a connection.':'');
+      duplicate.onclick=()=>{
+        active=match.pending?null:match;
+        pending=match.pending?match:match.replacement;
+        if (pending) review(); else edit();
+      };
+    };
+    $('#provider-form').onsubmit=e=>{
+      e.preventDefault();
+      if (busy) return;
+      if (!duplicate.hidden) return duplicate.focus();
+      const billing=field('billing').checked,vm=field('vm').checked;
+      if (!billing && !vm) return status('Select at least one permission.',true);
+      const identity=azure?read(key).toLowerCase():read(key), project=/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
+      if (!(azure?uid:project).test(identity)) return status('Enter a valid '+subject+' ID.',true);
+      const request={action:'prepare',kind,name:read('name') || label+' '+identity,[key]:identity,billing,vm};
+      if (existing) request.id=existing.id;
+      if (billing && azure) {
+        const groups=read('resourceGroups').split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+        if (!groups.length || groups.length>20 || groups.some(g=>!/^[a-zA-Z0-9_().-]{1,90}$/.test(g)||g.endsWith('.')))
+          return status('Enter 1–20 valid resource group names, one per line.',true);
+        if (new Set(groups.map(g=>g.toLowerCase())).size!==groups.length)
+          return status('List each resource group only once.',true);
+        request.resourceGroups=groups;
+      } else if (billing) {
+        request.billingProject=read('billingProject') || identity;
+        if (!project.test(request.billingProject)) return status('Enter a valid billing export project ID.',true);
+        request.dataset=read('dataset');
+        request.table=read('table');
+      }
+      const matches=l=>l?.externalId && billing===l.billing && vm===l.vm && (!billing ||
+        (azure?JSON.stringify([...request.resourceGroups].sort())===JSON.stringify([...(l.resourceGroups || [])].sort()):
+          ['billingProject','dataset','table'].every(k=>l[k]===request[k])));
+      if (matches(pending)) return review();
+      if (matches(active)) return status('These permissions are already active.',true);
+      submit(request,'Preparing setup…',next=>{
+        const prior=pending && providerIdentity(pending);
+        pending=next;
+        saved=active?{...active,replacement:next}:next;
+        review();
+        if (prior) status('If you ran the earlier script, retire its unused '+prior+' identity in '+label+'.');
+      });
+    };
+  }
+  function review() {
+    const expected=azure?'tenantId and clientId':'projectNumber';
+    view('Finish '+label+' setup',`
+      <div class="aws-summary">
+        <strong id="provider-account"></strong>
+        <small id="provider-scope"></small>
+        <button id="provider-edit" type="button" class="ws-link">Edit permissions</button>
+      </div>
+      <form id="provider-confirm" autocomplete="off">
+        <h3>1. Review and copy the setup script</h3>
+        <small>${azure?'An administrator needs permission to create an Entra app, a service principal and custom roles, and to assign the roles.':'An administrator needs permission to enable APIs, create a service account and workload identity pool, and grant roles.'}</small>
+        <details id="provider-details">
+          <summary>Review Bash script</summary>
+          <textarea id="provider-script" rows="7" spellcheck="false" readonly aria-label="Setup script"></textarea>
+        </details>
+        <button type="button" class="btn light small" id="provider-copy">Copy script</button>
+        <h3>2. Run the script in Cloud Shell</h3>
+        <small>Sign in to ${label}, ${azure?'select Bash, ':''}paste the script and press Enter. Review any prompts from ${label}.</small>
+        <a id="provider-shell" class="btn purple small" target="_blank" rel="noopener noreferrer">Open ${azure?'Azure':'Google'} Cloud Shell ↗</a>
+        <h3>3. Paste the final result here</h3>
+        <label><small>Use only the JSON line showing ${expected}. Never paste passwords, tokens or keys.</small>
+          <textarea id="provider-result" required rows="2" spellcheck="false" maxlength="512" aria-label="Setup result"></textarea>
+        </label>
+        <div id="provider-status" role="status"></div>
+        <div class="aws-actions">
+          ${active?'<button type="button" class="ws-link ws-remove" id="provider-discard">Discard changes</button>':''}
+          <button type="button" class="btn light small" id="provider-close">Finish later</button>
+          <button type="submit" class="btn purple small" id="provider-verify">Verify connection</button>
+        </div>
+      </form>`);
+    $('#provider-account').textContent=pending.name+' · '+pending[key];
+    $('#provider-scope').textContent=[
+      pending.vm?'Virtual machines':'',
+      pending.billing?'Costs for '+(azure?pending.resourceGroups.join(', '):pending.projectId):''
+    ].filter(Boolean).join(' · ');
+    $('#provider-edit').onclick=edit;
+    $('#provider-shell').href=azure?'https://shell.azure.com/':'https://shell.cloud.google.com/?project='+encodeURIComponent(pending.projectId);
+    const script=$('#provider-script');
+    script.value=pending.setupScript;
+    $('#provider-copy').onclick=async e=>{
+      const button=e.currentTarget;
+      try {
+        await navigator.clipboard.writeText(script.value);
+        button.textContent='Copied';
+      } catch {
+        $('#provider-details').open=true;
+        script.focus();
+        script.select();
+        button.textContent='Copy selected text manually';
+      }
+    };
+    if (active) $('#provider-discard').onclick=()=>submit({action:'cancelChange',...target()},'Discarding changes…',original=>{
+      const staged=providerIdentity(pending);
+      saved=active={vmCount:active.vmCount,...original};
+      pending=null;
+      edit();
+      status('Your existing connection is unchanged. If you ran the script, revoke the unused '+staged+' identity in '+label+'.');
+    });
+    $('#provider-confirm').onsubmit=e=>{
+      e.preventDefault();
+      if (busy) return;
+      const result=$('#provider-result');
+      let json;
+      try { json=JSON.parse(result.value); } catch {}
+      const valid=json && typeof json==='object' && !Array.isArray(json) &&
+        (azure?Object.keys(json).length===2 && [json.tenantId,json.clientId].every(v=>typeof v==='string' && uid.test(v)):
+          Object.keys(json).length===1 && (typeof json.projectNumber==='string'||Number.isSafeInteger(json.projectNumber)) && /^[1-9][0-9]{4,19}$/.test(json.projectNumber));
+      if (!valid) {
+        result.value='';
+        return status('Paste only the final JSON line with '+expected+'.',true);
+      }
+      const ids=azure?{tenantId:json.tenantId,clientId:json.clientId}:{projectNumber:String(json.projectNumber)};
+      submit({action:'connect',...target(),...ids},'Checking access. New permissions can take a few minutes…',next=>{
+        verified={vmCount:active?.vmCount || 0,...next};
+        if (!active) return close();
+        view(label+' connection updated',`
+          <p>Verification succeeded. Retire the old identity and its unused role grants in ${label}.</p>
+          <small>Old identity to retire</small><code id="provider-old"></code>
+          <small>New identity to keep</small><code id="provider-new"></code>
+          <div class="aws-actions"><button type="button" id="provider-close" class="btn purple small">Done</button></div>`);
+        $('#provider-old').textContent=providerIdentity(active) || active.clientId;
+        $('#provider-new').textContent=providerIdentity(next);
+      });
+    };
+  }
+  if (pending) review(); else edit();
+};
+
 // All website data belongs to the signed-in workspace. Only the directory dialog
 // asks for user records, and its page data is discarded as soon as it closes.
 window.createWebsites = function createWebsites({root,api,icon,refresh}) {
@@ -470,13 +714,13 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
     list.replaceChildren();
     const pending=links.some(l=>l.pending || l.replacement);
     $('#site-connections').innerHTML=icon('CloudCog')+' Connections'+(links.length ? ' ('+links.length+')':'');
-    notice.textContent=pending ? 'Finish AWS setup in Connections.' : '';
+    notice.textContent=pending ? 'Finish cloud setup in Connections.' : '';
     if (!visible.length) {
       list.innerHTML=`<div class="ws-panel site-empty">
         <span>${icon('Globe',28)}</span><h2>${sites.length ? 'No websites for this client' : 'Monitor your websites'}</h2>
         <p>Start with a public domain. Office &amp; Cloud checks HTTPS every five minutes.</p>
         <div class="site-tip">${icon('CloudCog',21)}<div><strong>One connection, many websites</strong>
-          <p>Connect AWS once, then choose a Cognito user pool and cost allocation tag for each website. You can also track an Azure resource group or Google Cloud project.</p></div></div>
+          <p>Reuse cloud connections for website costs and virtual machine monitoring. An AWS connection can also provide access to Cognito users.</p></div></div>
       </div>`;
       return;
     }
@@ -603,7 +847,7 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
   };
   const scopeHelp={
     aws:'Use an activated AWS cost allocation tag. Only costs matching this account and exact tag are included.',
-    azure:'Use the resource group where you granted Cost Management Reader access.',
+    azure:'Use a resource group approved for cost monitoring.',
     gcp:'Use the project ID as it appears in your BigQuery billing export.'
   };
   const spec = {
@@ -623,16 +867,37 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
     aws.onclick=()=>linkForm('aws',existing);
     for (const key of ['directory',...providers]) {
       const select=field(form,key), directory=key==='directory';
-      const active=links.filter(l=>!l.pending && (directory ? l.kind==='aws' && l.cognito : l.kind===key && (key!=='aws' || l.billing)));
+      const active=links.filter(l=>!l.pending && (directory ? l.kind==='aws' && l.cognito : l.kind===key && (l.billing || (l.kind!=='aws' && l.billing===undefined && !l.externalId))));
       const prior=directory ? site?.directory : site?.costs?.find(cost=>cost.kind===key);
       const value=prior?.linkId || select.value;
       select.replaceChildren(new Option(active.length ? 'None' : 'No matching connection',''),
         ...active.map(l=>new Option(l.name,l.id)));
       if (active.some(l=>l.id===value)) select.value=value;
       const group=form.querySelector('[data-fields="'+key+'"]');
-      group.hidden=group.disabled=!select.value;
-      select.onchange=()=>{
+      function showScope() {
         group.hidden=group.disabled=!select.value;
+        if (!['azure','gcp'].includes(key)) return;
+        const l=active.find(l=>l.id===select.value);
+        const [[name]]=scopeFields[key],old=field(form,name);
+        const allowed=key==='azure'?l?.resourceGroups:l?.projectId?[l.projectId]:null;
+        if (!allowed && old.tagName==='INPUT') return;
+        const control=document.createElement(allowed?'select':'input');
+        control.name=name;
+        control.required=true;
+        if (allowed) {
+          if (allowed.length>1) control.add(new Option('Choose a resource group',''));
+          for (const scope of allowed) control.add(new Option(scope,scope));
+          const match=allowed.find(x=>x.toLowerCase()===old.value.toLowerCase());
+          if (match) control.value=match;
+        } else {
+          control.maxLength=key==='azure'?90:30;
+          control.autocomplete='off';
+        }
+        old.replaceWith(control);
+      }
+      showScope();
+      select.onchange=()=>{
+        showScope();
         if (directory) resetPool(form);
       };
       if (directory && select.value!==value) resetPool(form);
@@ -657,7 +922,7 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
           ${input('client','Client (optional)',site?.client,'maxlength="80" list="site-client-list"'+(site?' readonly':''))}
           <datalist id="site-client-list">${clients.filter(Boolean).map(c=>option(c,c)).join('')}</datalist>
         </div>
-        <div class="site-tip"><span>Share one AWS connection across websites and EC2 monitors.</span>
+        <div class="site-tip"><span>Use the same cloud connections for websites and virtual machines.</span>
           <div class="site-link-actions">
             <button id="site-first-aws" type="button" class="ws-link"></button>
             <button id="site-open-links" type="button" class="ws-link">All connections ${icon('ArrowRight',15)}</button>
@@ -755,7 +1020,7 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
 
   function connections() {
     display(setup,'Connections',`
-      <p>Connect each AWS account once for website costs, Cognito users or EC2 monitoring. Choose the permissions you need.</p>
+      <p>Connect each AWS account, Azure subscription or Google Cloud project once. Choose which permissions to grant for websites and virtual machines.</p>
       <div class="site-provider-buttons">${providers.map(kind=>`
         <button id="site-link-${kind}" data-provider="${kind}" class="btn light small">${icon('Plus',16)} ${labels[kind]}</button>`).join('')}</div>
       <div id="site-link-list"></div><div class="site-actions">${close}</div>`);
@@ -769,18 +1034,20 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
       const usage=sites.filter(s=>s.directory?.linkId===link.id || s.costs.some(c=>c.linkId===link.id)).length;
       const vms=link.vmCount || 0;
       const permissions=link.kind==='aws'
-        ? [link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean).join(' + ') : 'Costs';
-      const status=link.pending?'Setup pending':(link.kind==='aws'?'Connected · ':'')+usage+' '+(usage===1?'website':'websites')+
-        (vms?' · '+vms+' EC2 '+(vms===1?'monitor':'monitors'):'')+(link.replacement?' · Changes pending':'');
+        ? [link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean).join(' + ')
+        : [link.billing!==false?'Costs':'',link.vm?'Virtual machines':''].filter(Boolean).join(' + ');
+      const status=link.pending?'Setup pending':'Connected · '+usage+' '+(usage===1?'website':'websites')+
+        (vms?' · '+vms+(link.kind==='aws'?' EC2 ':' VM ')+(vms===1?'monitor':'monitors'):'')+(link.replacement?' · Changes pending':'');
       row.innerHTML=`<div><strong>${text(link.name)}</strong>
-        <small>${labels[link.kind]}${link.kind==='aws'?' '+text(link.account):''} · ${permissions}</small>
+        <small>${labels[link.kind]}${' '+text(link.account || link.subscriptionId || link.projectId || 'billing export')} · ${permissions}</small>
         <small>${text(status)}</small></div>
         <button class="ws-link site-link-manage">${link.pending || link.replacement?'Finish setup':'Manage'}</button>
-        <button class="ws-link ws-remove site-link-remove" ${usage || vms?'disabled title="Unassign all websites and remove connected EC2 monitors first"':''}>Remove</button>`;
+        <button class="ws-link ws-remove site-link-remove" ${usage || vms?'disabled title="Unassign all websites and remove connected VM monitors first"':''}>Remove</button>`;
       row.querySelector('.site-link-manage').onclick=()=>linkForm(link.kind,link);
       row.querySelector('.site-link-remove').onclick=()=>{
         display(setup,'Remove connection?',`
-          <p>Disconnect <strong>${text(link.name)}</strong> and delete its saved settings. ${link.kind==='aws'?'Delete the corresponding role stack in the AWS account to retire its trust.':'Revoke the credential in your provider account as well.'}</p>
+          <p>Disconnect <strong>${text(link.name)}</strong> and delete its saved settings. ${link.kind==='aws'?'Delete the corresponding role stack in the AWS account to retire its trust.':
+            link.externalId?'Retire the '+text(providerIdentity(link))+' identity and its grants in '+labels[link.kind]+'.':'Revoke the credential in your provider account as well.'}${link.replacement && link.kind!=='aws'?' If you ran the replacement script, also retire '+text(providerIdentity(link.replacement))+'.':''}</p>
           <div class="site-actions"><button id="site-link-back" class="btn light small">Cancel</button>
             <button id="site-link-confirm" class="btn ws-danger small">Remove connection</button></div>`);
         $('#site-link-back').onclick=connections;
@@ -797,46 +1064,52 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
   }
 
   function linkForm(kind,link=null) {
-    if (kind==='aws') {
-      const resume=updated=>{
-        if (stopped || !updated) return;
-        links=[updated,...links.filter(l=>l.id!==updated.id)];
-        if (setup.open) connections();
-        else if (dialog.open) syncLinks();
-        changed();
-      };
-      window.setupAwsAccount({root,api,link,links,onDone:resume,onCancel:resume});
-      return;
-    }
-    const fixed='required '+(link?'readonly':'');
+    if (kind==='gcp' && link && !link.projectId) return legacyCredential(kind,link);
+    const resume=updated=>{
+      if (stopped || !updated) return;
+      links=[updated,...links.filter(l=>l.id!==updated.id)];
+      if (setup.open) connections();
+      else if (dialog.open) syncLinks();
+      changed();
+    };
+    const options={root,api,link,links,onDone:resume,onCancel:resume};
+    if (kind==='aws') return window.setupAwsAccount(options);
+    const legacyGroups=[...new Set(sites.flatMap(site=>site.costs)
+      .filter(c=>c.kind==='azure' && c.linkId===link?.id).map(c=>c.resourceGroup))];
+    window.setupProviderAccount({...options,kind,legacyGroups,onLegacy:l=>legacyCredential(kind,l)});
+  }
+
+  // Existing credential-based connections remain editable until retired.
+  function legacyCredential(kind,link) {
+    const fixed='required readonly';
     const uuid=' maxlength="36" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"';
     const body=kind==='azure' ? `
-      <p>Register a dedicated app in Microsoft Entra. Grant it <strong>Cost Management Reader</strong> on each resource group you want to monitor. Keep access scoped to those groups.</p>
+      <p>Rotate credentials for this existing billing connection. For keyless setup, go back and choose Manage.</p>
       ${input('tenantId','Directory (tenant) ID',link?.tenantId,fixed+uuid)}
       ${input('subscriptionId','Subscription ID',link?.subscriptionId,fixed+uuid)}
       ${input('clientId','Application (client) ID',link?.clientId,'required'+uuid)}
-      ${input('secret',link?'New client secret (optional)':'Client secret value','',(link?'':'required ')+'minlength="8" maxlength="512"','password')}
-      ${link?'<small>A new application ID requires a new client secret.</small>':''}` : `
+      ${input('secret','New client secret (optional)','','minlength="8" maxlength="512"','password')}
+      <small>A new application ID requires a new client secret.</small>` : `
       <p>Enable the BigQuery API and standard Cloud Billing export. Give a dedicated service account <strong>BigQuery Job User</strong> on the billing project and <strong>BigQuery Data Viewer</strong> on the export table.</p>
       <small>Each query is capped at 1 GiB and may incur charges.</small>
       ${input('billingProject','Billing project ID',link?.billingProject,fixed+' maxlength="30"')}
       ${input('dataset','Dataset',link?.dataset,fixed+' pattern="[A-Za-z0-9_]+" maxlength="1024"')}
       ${input('table','Standard export table name only',link?.table,fixed+' pattern="[A-Za-z0-9_]+" maxlength="1024"')}
-      <label>Service account JSON key ${link?'(optional)':''}<input type="file" name="keyFile" accept=".json,application/json" ${link?'':'required'}></label>
-      ${link?`<small>Current service account · ${text(link.serviceAccount)}</small>`:''}`;
-    display(setup,(link?'Manage ':'Connect ')+labels[kind],`<form id="site-link-form">
+      <label>Service account JSON key (optional)<input type="file" name="keyFile" accept=".json,application/json"></label>
+      <small>Current service account · ${text(link.serviceAccount)}</small>`;
+    display(setup,'Manage '+labels[kind],`<form id="site-link-form">
       ${input('name','Connection name',link?.name,fixed+' maxlength="80"')}
       ${body}
       <div class="site-actions">
         <button type="button" id="site-link-back" class="ws-link">Back</button>
-        <button id="site-link-save" class="btn purple small">${link?'Save and verify':'Connect account'}</button>
+        <button id="site-link-save" class="btn purple small">Save and verify</button>
       </div></form>`);
     $('#site-link-back').onclick=connections;
     const form=$('#site-link-form');
     form.onsubmit=event=>{
       event.preventDefault();
       run(setup,async()=>{
-        const request=link ? {id:link.id} : {kind,name:read(form,'name')};
+        const request={id:link.id};
         if (kind==='azure') {
           for (const key of ['tenantId','subscriptionId','clientId']) request[key]=read(form,key);
           const secret=read(form,'secret');

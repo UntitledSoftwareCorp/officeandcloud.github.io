@@ -1,5 +1,10 @@
 #ws-infra .ia-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;margin:22px 0 12px}
 #ws-infra .ia-heading .ws-vm-heading{margin:0}
+#ws-infra .ia-provider{display:flex;flex-direction:column;min-width:0;gap:3px}
+#ws-infra .ia-provider [data-connect]{width:100%;flex:1}
+#ws-infra .ia-provider .ia-manage{font-size:13px;font-weight:550;padding:8px 4px;align-self:center;text-align:center;white-space:normal;min-height:38px;line-height:1.4}
+#ws-infra .ia-provider .ia-manage:hover{box-shadow:none;border-color:transparent;text-decoration:underline}
+@media(max-width:760px){#ws-infra .ia-provider .ia-manage{align-self:flex-start;padding-left:8px}}
 #infra-dialog{width:min(580px,95vw);padding:28px;font-size:14px;line-height:1.55;color:var(--ink);letter-spacing:-.01em;max-height:92dvh;overscroll-behavior:contain}
 #infra-dialog h2{font-size:24px;letter-spacing:-.04em;line-height:1.25;text-align:left;margin:0 0 8px}
 #infra-dialog p{font-size:14px;color:var(--muted);line-height:1.55;margin:6px 0 14px}
@@ -9,7 +14,7 @@
 #infra-dialog .ia-actions .ws-link{white-space:normal}
 #infra-dialog .ia-actions .btn.small{height:auto;min-height:42px;white-space:normal}
 #infra-dialog #infra-scopes{margin:0 0 4px}
-#infra-dialog #infra-aws-fields select{margin-bottom:8px;text-overflow:ellipsis}
+#infra-dialog .ia-picker select{margin-bottom:8px;text-overflow:ellipsis}
 #infra-dialog input:not([type=checkbox]),#infra-dialog select{display:block;font:inherit;font-weight:450;width:100%;min-width:0;background:#fff;border:1px solid #cfd4e2;border-radius:9px;padding:10px 12px;margin:4px 0 13px}
 #infra-dialog input[readonly],#infra-dialog select:disabled{background:#f6f7fb;color:#525971;opacity:1}
 #infra-dialog input[type=checkbox]{accent-color:var(--primary);vertical-align:middle;margin:0 6px 1px 0}
@@ -23,6 +28,7 @@
 #infra-dialog .ia-bottom{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
 #infra-dialog small{display:block;color:var(--muted);font-size:12px;margin-top:10px;line-height:1.5;overflow-wrap:anywhere}
 #infra-dialog .btn.small{padding:0 16px}
+#infra-dialog .btn:hover{transform:none}
 #infra-dialog button:disabled{opacity:.6;cursor:wait}
 #infra-dialog [role=status]:not(:empty){margin-top:14px;color:#5235ba}
 #infra-dialog .ia-message.problem{color:#a92834}
