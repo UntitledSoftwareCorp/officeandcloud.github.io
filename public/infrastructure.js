@@ -26,7 +26,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       <div id="infra-disconnect" hidden>
         <strong>Remove this ${platform} connection?</strong>
         <p id="infra-unlink-name"></p>
-        <p>${revoke} to revoke access. Earlier reports keep their recorded readings.</p>
+        <p><span id="infra-revoke"></span> Earlier reports keep their recorded readings.</p>
         <div class="ia-actions">
           <button type="button" class="btn light small" id="infra-keep">Cancel</button>
           <button type="button" class="btn small ws-danger" id="infra-confirm">Remove connection</button>
@@ -75,7 +75,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   const title=accountsOnly?platform+' connections':editing?'Manage '+service+' monitor':'Monitor '+service;
   dialog.innerHTML=`
     <h2 id="infra-heading" tabindex="-1">${title}</h2>
-    <p>${accountsOnly?'Use one read-only connection per '+accountLabel+' across websites and VM monitors.':'Check '+description+' every 15 minutes. Only aggregate counts appear in your workspace and reports.'}</p>
+    <p>${accountsOnly?'Use one connection per '+accountLabel+' across websites and VM monitors.':'Check '+description+' every 15 minutes. Only aggregate counts appear in your workspace and reports.'}</p>
     <form autocomplete="off">
       ${accountPicker}
       <section id="infra-settings" hidden>
@@ -175,7 +175,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
   function accounts(vm) {
     const picker=$('#infra-picker'),remove=$('#infra-disconnect'),manage=$('#infra-manage');
     const newLink=$('#infra-new'),unlink=$('#infra-unlink'),scopes=$('#infra-scopes');
-    let links=[],websites=[];
+    let links=[],websites=[],quick={};
     const current=()=>links.find(link=>link.id===fields.linkId.value);
     const ready=link=>link && !link.pending && (aws?link.regions?.length:link.vm===true);
     const monitored=link=>!aws&&!vm&&link?.vmCount>0;
@@ -201,20 +201,22 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       }
       const usedBy=websites.filter(s=>s.directory?.linkId===link.id||s.costs.some(c=>c.linkId===link.id)).length;
       const count=link.vmCount||0;
-      const options=[link.billing || (azure && !link.externalId)?'Costs':'',link.cognito?'Cognito':'',
+      const directoryOnly=azure && link.customerDirectory && !link.vm && !link.billing;
+      const options=[link.billing || (azure && link.billing===undefined && !link.externalId)?'Costs':'',
+        link.cognito?'Cognito':link.customerDirectory?'Customer directory':'',
         aws?link.regions?.length?'EC2':'':link.vm?'Virtual machines':''].filter(Boolean);
       const status=link.pending?'Setup pending':link.replacement?'Permission change pending':'Connected';
-      scopes.textContent=status+' · '+options.join(', ');
+      scopes.textContent=status+' · '+options.join(', ')+(link.quick?' · Quick Connect':'');
       if(accountsOnly){
         unlink.hidden=!!(usedBy||count);
         scopes.textContent+=' · '+usedBy+' website'+(usedBy===1?'':'s')+' · '+count+' VM monitor'+(count===1?'':'s');
       }else if(monitored(link)){
         scopes.textContent+=' · Already monitored. Open the existing VM monitor to edit its alerts.';
       }else if(!link.pending&&!canMonitor){
-        scopes.textContent+=aws?' · Enable EC2 access to monitor virtual machines.':' · Enable virtual machines to monitor '+service+'.';
+        scopes.textContent+=directoryOnly?' · Connect an Azure subscription to monitor VMs.':aws?' · Enable EC2 access to monitor virtual machines.':' · Enable virtual machines to monitor '+service+'.';
       }
       manage.textContent=link.pending?'Finish setup':link.replacement?'Resume permission change':
-        !accountsOnly&&!ready(link)?(aws?'Enable EC2':'Enable virtual machines'):'Manage permissions';
+        !accountsOnly&&!directoryOnly&&!ready(link)?(aws?'Enable EC2':'Enable virtual machines'):'Manage permissions';
       if(!canMonitor)return;
       if(!aws){
         fields.titleField.placeholder=service+' · '+scopeId(link);
@@ -229,7 +231,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       const setup=aws?window.setupAwsAccount:window.setupProviderAccount;
       const legacyGroups=[...new Set(websites.flatMap(site=>site.costs)
         .filter(c=>c.kind==='azure'&&c.linkId===link?.id).map(c=>c.resourceGroup))];
-      setup({root,api,links,link,kind:provider,legacyGroups,forVm:!accountsOnly,
+      setup({root,api,links,link,quick,kind:provider,legacyGroups,forVm:!accountsOnly,
         onDone:connected=>load(connected.id),onCancel:saved=>load(saved?.id||fields.linkId.value)});
     }
     async function load(id,first=false) {
@@ -240,6 +242,7 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
         const result=await sites('list');
         if(!dialog.isConnected)return;
         websites=result.sites;
+        quick=result.quick;
         links=result.links.filter(l=>l.kind===provider&&scopeId(l));
         if(vm&&!links.some(l=>l.id===vm.linkId&&ready(l)&&(!aws||l.regions.includes(vm.region))))
           throw new Error('This monitor’s '+platform+' connection or scope is unavailable.');
@@ -262,6 +265,8 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
     unlink.onclick=()=>{
       const link=current();
       $('#infra-unlink-name').textContent=link.name+' · '+scopeId(link);
+      $('#infra-revoke').textContent=(link.quick?'You can also review app consent in your provider account.':revoke+' to revoke access.')+
+        (link.replacement && !aws?' Revoke any unused identity created for the pending changes.':'');
       picker.hidden=true;
       remove.hidden=false;
       $('#infra-keep').focus();

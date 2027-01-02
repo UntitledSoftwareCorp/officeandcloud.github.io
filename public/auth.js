@@ -17,6 +17,60 @@
   const actions = document.getElementById('account-actions');
   const status = document.getElementById('account-status');
   const root = document.getElementById('workspace');
+  // The provider popup returns to this same origin. It never joins the
+  // workspace session or stores a provider credential in browser storage.
+  const isQuickState = state => /^oacq_[A-Za-z0-9_-]{43}$/.test(state || '');
+  const callbackState = page.searchParams.get('state');
+  if (isQuickState(callbackState)) {
+    actions.hidden = true;
+    status.textContent = 'Returning to your cloud connection…';
+    const reply = new BroadcastChannel(callbackState);
+    const close = () => {
+      reply.close();
+      status.textContent = 'Return to the original tab. You can close this window.';
+      window.close();
+    };
+    reply.onmessage = event => { if (event.data === 'received') close(); };
+    reply.postMessage({state:callbackState, code:page.searchParams.has('error') ? null : page.searchParams.get('code')});
+    setTimeout(close, 5000);
+    return;
+  }
+  window.quickCloudSignIn = async (requestApi, request, signal) => {
+    if (typeof BroadcastChannel !== 'function') throw new Error('Use a browser that supports sign-in popups or choose Advanced.');
+    const popup = window.open('about:blank','_blank','popup,width=610,height=760');
+    if (!popup) throw new Error('Allow popups for Office & Cloud and try again.');
+    let reply, timer, cancel;
+    try {
+      popup.opener = null;
+      popup.document.title = 'Connecting — Office & Cloud';
+      popup.document.body.textContent = 'Opening secure sign-in…';
+      const {url,state,sessionId} = await requestApi('/v1/sites',{...request,action:'quickStart'});
+      signal?.throwIfAborted();
+      const destination = new URL(url);
+      const origin = request.kind === 'azure' ? 'https://login.microsoftonline.com' : 'https://accounts.google.com';
+      if (destination.origin !== origin || !isQuickState(state) || destination.searchParams.get('state') !== state ||
+          destination.searchParams.get('redirect_uri') !== app) throw new Error('Invalid provider sign-in link.');
+      reply = new BroadcastChannel(state);
+      const code = await new Promise((resolve,reject) => {
+        cancel = () => reject(new Error('Sign-in cancelled.'));
+        signal?.addEventListener('abort',cancel,{once:true});
+        timer = setTimeout(() => reject(new Error('Sign-in expired. Please try again.')),600000);
+        reply.onmessage = event => {
+          if (event.data?.state !== state) return;
+          reply.postMessage('received');
+          if (event.data.code) resolve(event.data.code);
+          else reject(new Error('Sign-in was cancelled or permission was denied. Try again or choose Advanced.'));
+        };
+        popup.location.replace(destination.href);
+      });
+      return await requestApi('/v1/sites',{action:'quickFinish',sessionId,state,code});
+    } finally {
+      if (cancel) signal?.removeEventListener('abort',cancel);
+      clearTimeout(timer);
+      reply?.close();
+      try { popup.close(); } catch {}
+    }
+  };
   const signInKey = 'officecloud.pending';
   const activeKey = 'officecloud.active';
   let session, refreshing, cleanup, navigating = false;

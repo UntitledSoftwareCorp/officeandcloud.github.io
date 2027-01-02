@@ -137,7 +137,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         <section id="ws-sites" aria-label="Websites" hidden></section>
         <section id="ws-infra" aria-label="Cloud accounts" hidden>
           <button id="ws-infra-sites" class="ws-panel" data-view="sites">
-            ${icon('Globe',22)}<span><strong>Websites</strong>Check HTTPS availability, view Cognito users and track cloud costs by website.</span>
+            ${icon('Globe',22)}<span><strong>Websites</strong>Check HTTPS availability, view customer accounts and track cloud costs by website.</span>
             ${icon('ArrowRight')}
           </button>
           <div class="ia-heading">

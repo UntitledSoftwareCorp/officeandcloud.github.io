@@ -99,15 +99,30 @@
 :is(#aws-account-dialog,#provider-account-dialog) details {border-top:1px solid var(--line);margin-top:14px}
 :is(#aws-account-dialog,#provider-account-dialog) summary {padding:13px 0;font-size:14px}
 :is(#aws-account-dialog,#provider-account-dialog) details[open] {padding-bottom:13px}
-#provider-account-dialog #provider-costs {margin:0 0 14px;padding:14px;border-radius:10px;background:#f7f8fc;min-width:0;border:0}
+#provider-account-dialog .btn:hover {transform:none}
+#provider-account-dialog .provider-method {position:relative;z-index:2;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(min-content,1fr);container-type:inline-size;background:#f2f2f9;border-radius:12px;padding:4px;margin:14px 0;gap:4px}
+#provider-account-dialog .provider-method button {font:inherit;font-size:14px;font-weight:600;padding:10px 4px;color:inherit;border-radius:9px;text-align:center}
+#provider-account-dialog :is(.provider-quick-option,#provider-advanced) {color:var(--muted);border-radius:9px}
+#provider-account-dialog :is(.provider-quick-option:has([aria-pressed=true]),#provider-advanced[aria-pressed=true]) {background:white;color:#5235ba;box-shadow:0 1px 5px #1f18421a}
+#provider-account-dialog .provider-quick-option {position:relative;display:flex;justify-content:center;padding-left:6px}
+#provider-quick::after {content:"";position:absolute;inset:0}
+#provider-account-dialog #provider-quick-info {position:relative;display:grid;place-items:center;height:100%;width:30px;padding:0;border-radius:7px}
+#provider-quick-info:is(:hover,[aria-expanded=true]) {background:#e9e4ff;color:#4827b1}
+#provider-quick-note {position:absolute;top:100%;left:-4px;width:calc(100cqw + 8px);padding:7px 12px;text-wrap:balance;border:1px solid #d9d1fa;border-radius:12px;background:#f8f6ff;color:#362b5c;box-shadow:0 7px 22px #20154120;font-size:13.5px;line-height:1.45}
+#provider-form:has(#provider-quick-note:not([hidden])) #provider-intro {visibility:hidden}
+#provider-quick-note strong {color:#5235ba;font-weight:650;white-space:nowrap}
+#provider-account-dialog .provider-launch {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+#workspace #provider-account-dialog .provider-launch a {text-decoration:none;color:white}
+#provider-account-dialog #provider-account-fields {padding:0;background:none;border:0;margin:0;min-width:0}
+#provider-account-dialog #provider-permissions {padding:0;min-width:0;background:white;border:1px solid var(--line);overflow:hidden}
+#provider-account-dialog :is(#provider-directory,#provider-costs) {margin:0 0 14px;padding:14px;border-radius:10px;background:#f7f8fc;min-width:0;border:0}
 #workspace #provider-costs label+label {margin-top:10px}
-#provider-account-dialog [hidden] {display:none}
+#workspace #provider-account-dialog [hidden] {display:none}
 #workspace #provider-account-dialog h3 {font-size:15px;margin:16px 0 5px}
 #provider-account-dialog textarea {display:block;background:white;border:1px solid #d4d8e5;border-radius:9px;width:100%;padding:10px 11px;font:inherit;font-size:16px;font-weight:440;min-width:0;margin-top:6px;resize:vertical;overflow-wrap:anywhere}
-#provider-account-dialog #provider-script {font:12px/1.5 monospace;background:#f6f7fa;white-space:pre;overflow:auto}
+#provider-account-dialog :is(#provider-script,#provider-directory-script) {font:12px/1.5 monospace;background:#f6f7fa;white-space:pre;overflow:auto}
 #provider-account-dialog #provider-status:not(:empty) {margin-top:12px}
 #provider-account-dialog #provider-status:not(.ws-error) {color:#5235ba}
-#workspace #provider-shell {color:white;text-decoration:none;margin-top:10px}
 #provider-account-dialog .aws-summary {padding-bottom:12px}
 @media (max-width:540px) {
   :is(#aws-account-dialog,#provider-account-dialog) .aws-pair {grid-template-columns:minmax(0,1fr)}
