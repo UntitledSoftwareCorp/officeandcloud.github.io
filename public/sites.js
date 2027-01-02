@@ -7,7 +7,7 @@ window.awsEc2Regions=('us-east-1 us-east-2 us-west-1 us-west-2 af-south-1 ap-eas
   'ap-northeast-1 ap-northeast-2 ap-northeast-3 ca-central-1 ca-west-1 eu-central-1 eu-central-2 eu-west-1 eu-west-2 eu-west-3 '+
   'eu-north-1 eu-south-1 eu-south-2 il-central-1 me-south-1 me-central-1 mx-central-1 sa-east-1').split(' ').sort();
 
-window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,onCancel,forVm=false}) {
+window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,onCancel,forVm=false,forInventory=false}) {
   if (root.querySelector('#aws-account-dialog')) return;
   const dialog=document.createElement('dialog');
   dialog.id='aws-account-dialog';
@@ -21,6 +21,7 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
   let saved, verified, timer, until, busy=false;
   const target=()=>({id:pending.id,externalId:pending.externalId,...(active?{replacement:true}:{})});
   const permissions=account=>[account.billing?'Cost Explorer':'', account.cognito?'Cognito':'',
+    account.inventoryRegions?.length?'Inventory in '+account.inventoryRegions.join(', '):'',
     account.regions?.length?'EC2 in '+account.regions.join(', '):''].filter(Boolean).join(' · ');
 
   function status(message,problem=false) {
@@ -100,6 +101,12 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
             <div id="aws-choices"></div>
             <button type="button" class="ws-link" id="aws-add-region">+ Add region</button>
           </div>
+          <label><input type="checkbox" name="inventory">Resource inventory
+            <small>List EC2 instances, CloudFormation stacks, Lambda functions, RDS instances and DynamoDB tables in up to five regions. AWS may return configuration details. Only resource identifiers, types, locations and status are displayed.</small></label>
+          <div id="aws-inventory-regions" hidden>
+            <div id="aws-inventory-choices"></div>
+            <button type="button" class="ws-link" id="aws-inventory-add-region">+ Add inventory region</button>
+          </div>
         </div>
         <small id="aws-change-note" hidden>Changing permissions requires a new AWS stack. Keep the current stack until we verify the new connection.</small>
         <details id="aws-advanced" hidden></details>
@@ -116,6 +123,7 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
     field('billing').checked=!!existing?.billing;
     field('cognito').checked=!!existing?.cognito;
     field('ec2').checked=!!existing?.regions?.length || (forVm && !pending);
+    field('inventory').checked=!!existing?.inventoryRegions?.length || (forInventory && !pending);
     $('#aws-change-note').hidden=!active;
     if (active && !pending) {
       advanced(active);
@@ -137,35 +145,43 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
       $('#aws-advanced').append(check);
     }
     if (existing) $('#aws-close').textContent=pending?'Finish later':'Close';
-    const choices=$('#aws-choices');
-    const selected=()=>Array.from(choices.querySelectorAll('select'),el=>el.value);
-    function addRegion(region) {
-      const row=document.createElement('div');
-      row.innerHTML='<label>EC2 region<select name="region" required></select></label><button type="button" class="ws-link">Remove</button>';
-      const select=row.querySelector('select');
-      for (const value of window.awsEc2Regions) select.add(new Option(value,value));
-      select.value=region;
-      row.querySelector('button').onclick=()=>{
-        row.remove();
-        if (!choices.children.length) {
-          field('ec2').checked=false;
-          $('#aws-regions').hidden=true;
-          field('ec2').focus();
-        } else $('#aws-add-region').focus();
+    function regionPicker(name,previous,prefix,title,limit) {
+      const choices=$(prefix+'choices'),add=$(prefix+'add-region'),toggle=field(name);
+      const selected=()=>Array.from(choices.querySelectorAll('select'),el=>el.value);
+      function addRegion(region) {
+        const row=document.createElement('div');
+        row.innerHTML='<label>'+title+'<select required></select></label><button type="button" class="ws-link">Remove</button>';
+        const select=row.querySelector('select');
+        select.name=name==='ec2'?'region':'inventoryRegion';
+        for (const value of window.awsEc2Regions) select.add(new Option(value,value));
+        select.value=region;
+        row.querySelector('button').onclick=()=>{
+          row.remove();
+          add.hidden=false;
+          if (!choices.children.length) {
+            toggle.checked=false;
+            toggle.onchange();
+            toggle.focus();
+          } else add.focus();
+        };
+        choices.append(row);
+        add.hidden=choices.children.length>=limit;
+        return select;
+      }
+      for (const region of previous || []) addRegion(region);
+      toggle.onchange=()=>{
+        $(prefix+'regions').hidden=!toggle.checked;
+        if (toggle.checked && !choices.children.length) addRegion('ca-central-1');
       };
-      choices.append(row);
-      return select;
+      toggle.onchange();
+      add.onclick=()=>{
+        const used=selected();
+        if (used.length<limit) addRegion(window.awsEc2Regions.find(r=>!used.includes(r))).focus();
+      };
+      return ()=>toggle.checked?selected().sort():[];
     }
-    for (const region of existing?.regions || []) addRegion(region);
-    field('ec2').onchange=()=>{
-      $('#aws-regions').hidden=!field('ec2').checked;
-      if (field('ec2').checked && !choices.children.length) addRegion('ca-central-1');
-    };
-    field('ec2').onchange();
-    $('#aws-add-region').onclick=()=>{
-      const used=selected();
-      if (used.length<window.awsEc2Regions.length) addRegion(window.awsEc2Regions.find(r=>!used.includes(r))).focus();
-    };
+    const vmSelection=regionPicker('ec2',existing?.regions,'#aws-','EC2 region',window.awsEc2Regions.length);
+    const inventorySelection=regionPicker('inventory',existing?.inventoryRegions,'#aws-inventory-','Inventory region',5);
     field('account').oninput=()=>{
       const other=!existing && links.find(l=>l.kind==='aws' && l.account===field('account').value);
       $('#aws-existing').hidden=!other;
@@ -183,16 +199,18 @@ window.setupAwsAccount=function setupAwsAccount({root,api,link,links=[],onDone,o
       if (!$('#aws-existing').hidden) return $('#aws-existing').focus();
       const account=field('account').value.trim(), name=field('name').value.trim() || 'AWS '+account;
       const billing=field('billing').checked, cognito=field('cognito').checked;
-      const regions=field('ec2').checked?selected().sort():[];
-      if (!billing && !cognito && !regions.length) return status('Select at least one permission.',true);
+      const regions=vmSelection(),inventoryRegions=inventorySelection();
+      if (!billing && !cognito && !regions.length && !inventoryRegions.length) return status('Select at least one permission.',true);
+      if (new Set(inventoryRegions).size!==inventoryRegions.length) return status('Choose each inventory region once.',true);
       if (new Set(regions).size!==regions.length) return status('Choose each EC2 region once.',true);
-      const matches=l=>l && l.cognito===cognito && l.billing===billing && [...(l.regions || [])].sort().join()===regions.join();
+      const matches=l=>l && l.cognito===cognito && l.billing===billing && [...(l.regions || [])].sort().join()===regions.join()
+        && [...(l.inventoryRegions || [])].sort().join()===inventoryRegions.join();
       if (matches(pending)) return review();
       if (matches(active)) return status('These permissions are already active. Select different permissions or close this window.');
       lock(true);
       status('Preparing your AWS connection…');
       try {
-        const result=await call('prepare',{kind:'aws',name,account,billing,cognito,regions,...(existing?{id:existing.id}:{})});
+        const result=await call('prepare',{kind:'aws',name,account,billing,cognito,regions,...(inventoryRegions.length?{inventoryRegions}:{}),...(existing?{id:existing.id}:{})});
         if (!live()) return;
         pending=result.link;
         saved=active?{...active,replacement:pending}:pending;
@@ -323,10 +341,10 @@ function providerIdentity(link) {
   if (!link.externalId || link.quick) return '';
   const base='oac-'+link.externalId.replaceAll('-','').slice(0,20);
   if (link.kind!=='azure' || !link.customerDirectory) return base;
-  return (link.billing || link.vm?base+' and ':'')+base+'-directory';
+  return (link.billing || link.vm || link.inventory?base+' and ':'')+base+'-directory';
 }
 
-window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,links=[],quick,onDone,onCancel,forVm=false,legacyGroups=[],onLegacy}) {
+window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,links=[],quick,onDone,onCancel,forVm=false,forInventory=false,legacyGroups=[],onLegacy}) {
   if (!['azure','gcp'].includes(kind) || root.querySelector('#provider-account-dialog')) return;
   const azure=kind==='azure', label=azure?'Azure':'Google Cloud', key=azure?'subscriptionId':'projectId';
   const subject=azure?'subscription':'project';
@@ -393,7 +411,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
   }
   function edit() {
     const existing=pending || active, legacy=active && !active.externalId && !active.quick;
-    const directoryOnly=azure && existing?.customerDirectory && !existing.vm && !existing.billing;
+    const directoryOnly=azure && existing?.customerDirectory && !existing.vm && !existing.billing && !existing.inventory;
     const available=quick?.[kind]===true && typeof window.quickCloudSignIn==='function';
     const directoryLabel=azure?'Microsoft Entra External ID':'Google Identity Platform';
     let fast=!existing || !!existing.quick, session;
@@ -429,6 +447,8 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
             <small>${azure?'Read costs for the resource groups you specify.':'Read a standard BigQuery billing export and filter costs to this project. Queries may incur charges.'}</small></label>
           <label><input name="vm" type="checkbox">Virtual machines
             <small>Check ${azure?'Azure VM':'Compute Engine'} status across this ${subject}.</small></label>
+          <label><input name="inventory" type="checkbox">Resource inventory
+            <small>${azure?'List resource names, IDs, types and locations across the subscription.':'List resource metadata across the project. Requires the Cloud Asset Inventory API. Quick Connect requests broad cloud-platform access which may include your write permissions. Use Advanced for a dedicated reader.'}</small></label>
           <label><input name="customerDirectory" type="checkbox">Customer directory
             <small>View users from ${directoryLabel} on linked websites.</small></label>
         </fieldset>
@@ -483,9 +503,10 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
     field('name').value=existing?.name || '';
     id.readOnly=field('name').readOnly=!!existing;
     field('vm').checked=!!existing?.vm || (forVm && !pending && !directoryOnly);
+    field('inventory').checked=!!existing?.inventory || (forInventory && !pending && !directoryOnly);
     field('billing').checked=existing ? existing.billing!==false : false;
     field('customerDirectory').checked=!!existing?.customerDirectory;
-    if (directoryOnly) field('billing').disabled=field('vm').disabled=tenant.readOnly=true;
+    if (directoryOnly) field('billing').disabled=field('vm').disabled=field('inventory').disabled=tenant.readOnly=true;
     if (azure) field('resourceGroups').value=(existing?.resourceGroups || legacyGroups).join('\n');
     else for (const k of ['billingProject','dataset','table']) field(k).value=existing?.[k] || '';
     if ($('#provider-legacy')) $('#provider-legacy').onclick=()=>{
@@ -493,7 +514,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
       dialog.remove();
       onLegacy(active);
     };
-    const onlyDirectory=()=>azure && field('customerDirectory').checked && !field('billing').checked && !field('vm').checked;
+    const onlyDirectory=()=>azure && field('customerDirectory').checked && !field('billing').checked && !field('vm').checked && !field('inventory').checked;
     const accountId=()=>onlyDirectory()?read('directoryTenantId'):fast?read('account'):read(key);
     function checkDuplicate() {
       const identity=accountId();
@@ -529,6 +550,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
       picker.disabled=$('#provider-picker').hidden=!ready || onlyDirectory();
       if (azure) $('#provider-signin-help').hidden=!fast;
       const summary=[field('billing').checked?'Website costs':'',field('vm').checked?'Virtual machines':'',
+        field('inventory').checked?'Resource inventory':'',
         directory?'Customer directory · '+(read('directoryTenantId') || 'Project users'):''].filter(Boolean).join(' · ');
       const consent=azure && !onlyDirectory()?'Azure may grant your management permissions, including write access. Office & Cloud only reads the selected data.':
         !azure && directory?'Google’s Identity Toolkit permission can allow changes. Office & Cloud only reads customer accounts.':'';
@@ -550,7 +572,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
     $('#provider-quick').onclick=()=>{if (!fast) mode(true);};
     $('#provider-advanced').onclick=()=>{if (fast) mode(false);};
     $('#provider-back').onclick=()=>mode(true);
-    for (const k of ['billing','vm','customerDirectory']) field(k).onchange=show;
+    for (const k of ['billing','vm','inventory','customerDirectory']) field(k).onchange=show;
     id.oninput=tenant.oninput=picker.onchange=checkDuplicate;
     show();
     function signedIn(result) {
@@ -577,7 +599,8 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
       if (fast && !available) return mode(false);
       if (!duplicate.hidden) return duplicate.focus();
       const billing=field('billing').checked,vm=field('vm').checked,customerDirectory=field('customerDirectory').checked;
-      if (!billing && !vm && !customerDirectory) return status('Select at least one permission.',true);
+      const inventory=field('inventory').checked;
+      if (!billing && !vm && !customerDirectory && !inventory) return status('Select at least one permission.',true);
       let directoryTenantId=customerDirectory?read('directoryTenantId'):'';
       if (azure && customerDirectory) {
         directoryTenantId=directoryTenantId.toLowerCase();
@@ -586,7 +609,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
       }
       if (!azure && !/^[A-Za-z0-9_-]{0,128}$/.test(directoryTenantId))
         return status('Use letters, numbers, underscores or hyphens in the Identity Platform tenant ID.',true);
-      const permissions={kind,billing,vm,customerDirectory,directoryTenantId};
+      const permissions={kind,billing,vm,customerDirectory,directoryTenantId,...(inventory?{inventory}:{})};
       if (fast && (!session || session.next==='directory')) {
         const params=session?{kind,sessionId:session.sessionId,next:'directory'}:permissions;
         return submit(signal=>window.quickCloudSignIn(api,params,signal),'Waiting for sign-in…',signedIn);
@@ -611,7 +634,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
         request.table=read('table');
       }
       if (fast) return submit(request,'Checking access…',done);
-      const matches=l=>l?.externalId && !l.quick && billing===l.billing && vm===l.vm &&
+      const matches=l=>l?.externalId && !l.quick && billing===l.billing && vm===l.vm && inventory===!!l.inventory &&
         customerDirectory===!!l.customerDirectory && directoryTenantId===(l.directoryTenantId || '') && (!billing ||
         (azure?JSON.stringify([...request.resourceGroups].sort())===JSON.stringify([...(l.resourceGroups || [])].sort()):
           ['billingProject','dataset','table'].every(k=>l[k]===request[k])));
@@ -639,7 +662,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
   }
   function review() {
     const steps=[];
-    if (!azure || pending.vm || pending.billing) steps.push({
+    if (!azure || pending.vm || pending.billing || pending.inventory) steps.push({
       prefix:'provider',title:azure?'Azure subscription':'Google Cloud project',script:pending.setupScript,
       expected:azure?'tenantId and clientId':'projectNumber', portal:azure,
       note:azure?'Requires permission to create an identity and assign roles in the subscription.':
@@ -693,6 +716,7 @@ window.setupProviderAccount=function setupProviderAccount({root,api,kind,link,li
     $('#provider-account').textContent=pending.name+' · '+pending[key];
     $('#provider-scope').textContent=[
       pending.vm?'Virtual machines':'',
+      pending.inventory?'Resource inventory':'',
       pending.billing?'Costs for '+(azure?pending.resourceGroups.join(', '):pending.projectId):'',
       pending.customerDirectory?'Customer directory · '+(pending.directoryTenantId || pending.projectId):''
     ].filter(Boolean).join(' · ');
@@ -1253,7 +1277,7 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
 
   function connections() {
     display(setup,'Connections',`
-      <p>Connect each AWS account, Azure subscription or Google Cloud project once. Choose which permissions to grant for websites and virtual machines.</p>
+      <p>Connect each AWS account, Azure subscription or Google Cloud project once. Choose which permissions to grant for websites, inventory and virtual machines.</p>
       <div class="site-provider-buttons">${providers.map(kind=>`
         <button id="site-link-${kind}" data-provider="${kind}" class="btn light small">${icon('Plus',16)} ${labels[kind]}</button>`).join('')}</div>
       <div id="site-link-list"></div><div class="site-actions">${close}</div>`);
@@ -1267,8 +1291,8 @@ window.createWebsites = function createWebsites({root,api,icon,refresh}) {
       const usage=sites.filter(s=>s.directory?.linkId===link.id || s.costs.some(c=>c.linkId===link.id)).length;
       const vms=link.vmCount || 0;
       const permissions=link.kind==='aws'
-        ? [link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':''].filter(Boolean).join(' + ')
-        : [link.billing!==false?'Costs':'',link.vm?'Virtual machines':'',link.customerDirectory?'Customer directory':''].filter(Boolean).join(' + ');
+        ? [link.billing?'Costs':'',link.cognito?'Cognito':'',link.regions?.length?'EC2':'',link.inventoryRegions?.length?'Inventory':''].filter(Boolean).join(' + ')
+        : [link.billing!==false?'Costs':'',link.vm?'Virtual machines':'',link.inventory?'Inventory':'',link.customerDirectory?'Customer directory':''].filter(Boolean).join(' + ');
       const status=link.pending?'Setup pending':'Connected · '+usage+' '+(usage===1?'website':'websites')+
         (vms?' · '+vms+(link.kind==='aws'?' EC2 ':' VM ')+(vms===1?'monitor':'monitors'):'')+(link.replacement?' · Changes pending':'');
       row.innerHTML=`<div><strong>${text(link.name)}</strong>

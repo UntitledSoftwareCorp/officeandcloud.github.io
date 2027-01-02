@@ -201,8 +201,9 @@ window.setupCloud=function setupCloud({root,api,refresh,client,monitor,provider,
       }
       const usedBy=websites.filter(s=>s.directory?.linkId===link.id||s.costs.some(c=>c.linkId===link.id)).length;
       const count=link.vmCount||0;
-      const directoryOnly=azure && link.customerDirectory && !link.vm && !link.billing;
+      const directoryOnly=azure && link.customerDirectory && !link.vm && !link.billing && !link.inventory;
       const options=[link.billing || (azure && link.billing===undefined && !link.externalId)?'Costs':'',
+        link.inventory || link.inventoryRegions?.length?'Resource inventory':'',
         link.cognito?'Cognito':link.customerDirectory?'Customer directory':'',
         aws?link.regions?.length?'EC2':'':link.vm?'Virtual machines':''].filter(Boolean);
       const status=link.pending?'Setup pending':link.replacement?'Permission change pending':'Connected';

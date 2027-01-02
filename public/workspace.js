@@ -13,6 +13,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   const views = {
     overview: ['Overview', 'LayoutDashboard'],
     sites: ['Websites', 'Globe'],
+    inventory: ['Inventory', 'Layers3'],
     monitors: ['Monitors', 'Activity'],
     alerts: ['Alerts', 'Bell'],
     backups: ['Backups', 'DatabaseBackup'],
@@ -48,7 +49,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   const kindOptions = (manualOnly = false) => Object.entries(kinds)
     .filter(([key]) => !manualOnly || !managedKind(key))
     .map(([key, label]) => `<option value="${key}">${label}</option>`).join('');
-  let monitors = [], incidents = [], selected = 'all', view = 'overview', loaded = false, websites;
+  let monitors = [], incidents = [], selected = 'all', view = 'overview', loaded = false, websites, inventory;
   let generation = 0, chartGeneration = 0, writing = false, stopped = false;
   root.innerHTML = `
     <header class="ws-top">
@@ -87,6 +88,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
             <p>Monitor a website directly or track check-ins from your jobs, servers and backups.</p>
             <button class="btn purple small" id="ws-first">${icon('Plus')} Add monitor</button>
             <button id="ws-first-sites" data-view="sites" class="btn light small">${icon('Globe')} Websites</button>
+            <button data-view="inventory" class="ws-link">Explore cloud resources and repositories ${icon('ArrowRight',16)}</button>
             <button id="ws-first-infra" data-view="infra" class="ws-link">Connect a cloud account ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-cloud" class="ws-link">Connect Microsoft 365 ${icon('ArrowRight', 16)}</button>
             <button id="ws-first-google" class="ws-link">Connect Google Workspace ${icon('ArrowRight', 16)}</button>
@@ -135,7 +137,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
         <section id="ws-cloud" aria-label="Microsoft 365 tenants" hidden></section>
         <section id="ws-google" aria-label="Google Workspace" hidden></section>
         <section id="ws-sites" aria-label="Websites" hidden></section>
+        <section id="ws-inventory" aria-label="Resource inventory" hidden></section>
         <section id="ws-infra" aria-label="Cloud accounts" hidden>
+          <button class="ws-panel inv-shortcut" data-view="inventory">${icon('Layers3',21)} Browse cloud resources, GitHub and GitLab ${icon('ArrowRight',16)}</button>
           <button id="ws-infra-sites" class="ws-panel" data-view="sites">
             ${icon('Globe',22)}<span><strong>Websites</strong>Check HTTPS availability, view customer accounts and track cloud costs by website.</span>
             ${icon('ArrowRight')}
@@ -614,9 +618,10 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     $('#ws-google').hidden = view !== 'google';
     $('#ws-infra').hidden = view !== 'infra';
     $('#ws-sites').hidden = view !== 'sites';
+    $('#ws-inventory').hidden = view !== 'inventory';
     $('#ws-reports').hidden = view !== 'reports';
-    $('.ws-client').hidden = !monitors.length || view === 'reports';
-    $('.ws-refresh').hidden = view === 'reports';
+    $('.ws-client').hidden = !monitors.length || view === 'reports' || view === 'inventory';
+    $('.ws-refresh').hidden = view === 'reports' || view === 'inventory';
     $('#ws-add').hidden = welcome || !['overview','alerts','monitors','backups'].includes(view);
     $('#ws-connect').hidden = view !== 'cloud';
     $('#ws-google-connect').hidden = view !== 'google';
@@ -636,6 +641,9 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
     if (view === 'cloud') microsoft(data.filter(d => d.monitor.kind === 'm365'));
     if (view === 'google') googleWorkspace(data.filter(d => d.monitor.kind === 'google'));
     if (view === 'infra') infrastructure(data.filter(d => infrastructureKind(d.monitor.kind)), now);
+    if (view === 'inventory' && !inventory) {
+      inventory=window.createInventory({root:$('#ws-inventory'),api,icon});
+    }
     if (view === 'sites') {
       websites ??= window.createWebsites({root:$('#ws-sites'), api, icon, refresh:reload});
       websites.update(selectedClient(),Array.from(clients.options).slice(1).map(o=>o.value.slice(1)));
@@ -679,6 +687,10 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   }
 
   function navigate(next) {
+    if (view==='inventory' && next!=='inventory') {
+      inventory?.dispose();
+      inventory=null;
+    }
     view = next;
     selected = 'all';
     $('#ws-kind').value = '';
@@ -938,6 +950,7 @@ window.startWorkspace = function startWorkspace({root, email, api, signOut, hear
   function cleanup() {
     stopped = true;
     websites?.dispose();
+    inventory?.dispose();
     ++generation;
     clearInterval(timer);
     document.removeEventListener('visibilitychange', whenVisible);

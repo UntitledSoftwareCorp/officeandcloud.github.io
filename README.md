@@ -2,6 +2,8 @@
 
 The custom domain is https://officeandcloud.com/. The GitHub Pages workflow publishes only public/ after validating the release assets. It runs on main pushes and can be dispatched manually on main.
 
+The signed-in Inventory view uses public/inventory.js and public/inventory.css. Deploy the Sites API and CloudFront allowlist changes before publishing these assets. GitHub.com and GitLab.com repository metadata, default-branch file indicators and pipeline results are loaded on demand. Keep repository tokens out of static assets, logs and browser storage. The setup forms send them only to the authenticated Sites API. Existing AWS, Azure and Google Cloud connections require a new inventory grant before resources appear.
+
 The marketing dashboard is an interactive preview with fictional clients. It stays on the marketing site. Log in opens https://app.officeandcloud.com/ and Create account uses the same address with #signup.
 
 CloudFront maps the app root and /index.html to /product.html. A direct visit to product.html on the marketing hostname goes to the app without forwarding parameters. The distribution only retrieves allowlisted assets and omits viewer cookies, credentials and query strings from origin requests. The app reads the OAuth callback from the browser address and immediately clears it.

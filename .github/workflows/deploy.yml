@@ -31,7 +31,7 @@ jobs:
             monthly.js monthly.css microsoft.js microsoft.css \
             google.js google.css google-callback.html google-callback.js \
             infrastructure.js infrastructure.css \
-            sites.js sites.css \
+            sites.js sites.css inventory.js inventory.css \
             assets/Inter.woff2 assets/Inter-LICENSE.txt assets/Lucide-LICENSE.txt \
             assets/cloudcase-logo-for-light.svg assets/cloudcase-logo-for-dark.svg \
             assets/sky.png assets/icon-light-64.png; do

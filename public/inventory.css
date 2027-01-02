@@ -1,0 +1,73 @@
+#ws-inventory {display:grid;gap:18px;min-width:0}
+#inv-body {display:grid;gap:18px;min-width:0}
+#inv-body>.ws-link {justify-self:start}
+#inv-body .ws-panel {min-width:0;overflow:hidden}
+#inv-body .ws-tools {gap:12px}
+#inv-body .ws-tools h2 {outline:none;overflow-wrap:anywhere}
+#inv-body .inv-top,#inv-body .inv-row,.inv-actions,.inv-controls,.inv-pages,.inv-signals,.inv-shortcut {
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap
+}
+.inv-shortcut {width:100%;text-align:left;padding:15px 18px;margin-bottom:12px;color:var(--accent);font-weight:620}
+.inv-shortcut svg:last-child {margin-left:auto}
+#inv-body .inv-top {justify-content:space-between;line-height:1.6}
+.inv-top p {max-width:74ch;flex:1 1 300px}
+.inv-note,.inv-top,.inv-count,.inv-pages,.inv-summary,#inv-dialog p,#inv-dialog label span {font-size:13px;color:var(--muted);font-weight:440}
+#inv-body .inv-row {padding:16px 24px;border-top:1px solid var(--line);gap:16px}
+.inv-name {flex:1 1 165px;min-width:0;overflow-wrap:anywhere}
+.inv-name strong {font-size:15px;font-weight:620}
+.inv-name small {display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.inv-glyph {display:grid;place-items:center;width:40px;height:40px;background:#f0ecff;border-radius:11px;color:var(--accent)}
+.inv-count {width:142px}
+.inv-row>.btn {min-width:197px}
+.inv-actions {gap:10px;justify-content:flex-end}
+.inv-controls {border-top:1px solid var(--line);padding:15px 24px 0}
+.inv-controls label,#inv-dialog label {display:block;font-size:13px;font-weight:590;flex:1 1 140px}
+.inv-controls label:last-child {flex:2 1 190px}
+.inv-controls input,.inv-controls select,#inv-dialog input {display:block;width:100%;max-width:100%;min-width:0;border:1px solid #d4d8e9;background:white;padding:10px 12px;border-radius:9px;margin-top:6px;color:var(--ink);font-size:14px;font-weight:430;min-height:42px}
+.inv-controls input {appearance:auto}
+.inv-summary,.inv-pages,.inv-failure,#inv-body .ws-panel>.ws-error {padding:14px 24px}
+.inv-summary {font-variant-numeric:tabular-nums}
+.inv-pages {justify-content:flex-end;border-top:1px solid var(--line)}
+.inv-signals {gap:6px}
+.inv-badge {padding:5px 9px;display:inline-flex;background:#f0ecff;color:#5033aa;font-size:12px;font-weight:590;border-radius:7px;overflow-wrap:anywhere;max-width:100%}
+#inv-body summary {display:list-item;color:var(--accent);font-size:13px;margin-top:6px;cursor:pointer}
+#inv-body code {color:var(--muted);font-size:12px;display:block;user-select:all;overflow-wrap:anywhere;padding-top:4px}
+#inv-dialog {width:530px;max-width:94vw;max-height:90dvh;padding:26px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere;color:var(--ink)}
+#inv-dialog::backdrop {background:#141e3a80}
+#inv-dialog h2 {outline:none}
+#inv-dialog p {margin-top:12px;line-height:1.6}
+#inv-dialog a {white-space:normal;text-decoration:underline;text-underline-offset:3px}
+#inv-dialog label {margin-top:15px}
+#inv-dialog input {font-size:16px}
+#inv-dialog .inv-actions {margin-top:21px}
+#inv-dialog .ws-error {color:#a21834}
+#inv-dialog .inv-warning {color:#815112;background:#fff6e5;padding:10px;border-radius:8px}
+#inv-dialog h3 {font-size:14px;margin:18px 0 8px}
+#inv-dialog dl {margin-top:12px;border-top:1px solid var(--line)}
+#inv-dialog dl>div {padding:10px 0;border-bottom:1px solid var(--line)}
+#inv-dialog dt {font-size:12px;color:var(--muted)}
+#inv-dialog dd {font-weight:550;margin:3px 0 0}
+#aws-inventory-regions {padding:0 14px 6px 42px;background:#f7f5ff;border-radius:0 0 12px 12px}
+#aws-inventory-choices>div {display:flex;align-items:end;gap:14px;padding-bottom:5px}
+#aws-inventory-choices label {flex:1}
+#aws-regions+label {border-top:1px solid var(--line)}
+@media(max-width:790px) {
+  #inv-body .inv-row {padding:15px 16px;gap:10px}
+  #inv-body .ws-tools,.inv-controls,.inv-summary,.inv-pages,.inv-failure {padding-inline:16px}
+  .inv-count {width:auto}
+  .inv-row>.btn {min-width:160px}
+  .inv-controls select,.inv-controls input {font-size:16px}
+}
+@media(max-width:620px) {
+  #inv-body .inv-row {display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .inv-row .inv-name:first-child,.inv-row>.btn,.inv-row>.inv-actions,.inv-row>.ws-link,.inv-row>.inv-badge {grid-column:1/-1}
+  .inv-row>.inv-count {grid-column:2;font-size:12px}
+  .inv-row>.inv-badge,.inv-row>.ws-link {justify-self:start}
+  .inv-actions {justify-content:flex-start}
+  #inv-body .inv-actions .btn {width:100%}
+  #inv-dialog {padding:20px 16px}
+  #inv-dialog .inv-actions {justify-content:flex-end}
+  #aws-inventory-choices>div {gap:8px}
+  #aws-inventory-regions {padding-left:14px}
+  .inv-shortcut {display:grid;grid-template-columns:20px minmax(0,1fr) 16px}
+}
